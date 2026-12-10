@@ -1,18 +1,16 @@
 name: Build Optional Lexicon Packs
 on:
+  workflow_dispatch:
   push:
     branches: [dev]
     paths:
-      - '.github/workflows/build_packs.yml'
       - 'tools/build_thesaurus.py'
-  workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build-thesaurus:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,9 +21,7 @@ jobs:
           pip install -q nltk
           python3 tools/build_thesaurus.py
       - name: Publish to packs-v1 release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: packs-v1
-          name: OpenLex Optional Lexicon Packs
-          body: Optional offline add-on packs (Thesaurus: Synonyms & Antonyms).
-          files: thesaurus.db.gz
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create packs-v1 thesaurus.db.gz --title "OpenLex Optional Lexicon Packs" --notes "Optional offline add-on packs." || gh release upload packs-v1 thesaurus.db.gz --clobber
