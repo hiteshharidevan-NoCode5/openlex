@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +24,49 @@ class _SearchScreenState extends State<SearchScreen> {
   int _selectedIndex = -1;
   List<Map<String, dynamic>> _suggestions = [];
   WordEntry? _selectedWord;
+  final List<WordEntry> _wordHistory = [];
+
+  static const Set<String> _commonLongWords = {
+    'because', 'through', 'between', 'against', 'without', 'another',
+    'someone', 'something', 'nothing', 'anything', 'everyone', 'everything',
+    'person', 'people', 'animals', 'country', 'whether', 'however',
+    'already', 'usually', 'general', 'special', 'certain', 'various',
+    'several', 'similar', 'different', 'important', 'possible', 'together',
+    'including', 'following', 'according', 'relating', 'consisting',
+    'pertaining', 'character', 'condition', 'particular', 'especially'
+  };
+
+  String _formatEntryText(WordEntry entry) {
+    final buf = StringBuffer(entry.word);
+    if (entry.ipa != null && entry.ipa!.isNotEmpty) buf.write(' (${entry.ipa})');
+    buf.writeln();
+    for (final s in entry.senses) {
+      buf.writeln('
+[${s.partOfSpeech.toUpperCase()}] ${s.definition}');
+      if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
+    }
+    return buf.toString().trim();
+  }
+
+  Future<void> _lookupTappedWord(String rawWord) async {
+    final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z'-]"), '').toLowerCase();
+    if (clean.length < 3) return;
+    final results = await DatabaseHelper.instance.searchPrefix(clean);
+    if (!mounted) return;
+    if (results.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No entry found for "$clean"'), duration: const Duration(seconds: 1)),
+      );
+      return;
+    }
+    final match = results.firstWhere(
+      (item) => (item['word'] ?? '').toString().toLowerCase() == clean,
+      orElse: () => results.first,
+    );
+    if (_selectedWord != null) _wordHistory.add(_selectedWord!);
+    _searchController.text = match['word'].toString();
+    _selectWord(match['id'] as int, isAdvanced: match['isAdvanced'] ?? false);
+  }
   WordEntry? _wotd;
   int _wotdOff = 0;
   bool _isAdvanced = false;
@@ -518,6 +563,39 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  Widget _buildInteractiveDefinition(String text, Color accent) {
+    final tokens = RegExp(r"([a-zA-Z'-]+|[^a-zA-Z'-]+)").allMatches(text);
+    final spans = <InlineSpan>[];
+    for (final m in tokens) {
+      final tok = m.group(0)!;
+      final lower = tok.toLowerCase();
+      final isHard = RegExp(r"^[a-zA-Z]{7,}$").hasMatch(tok) && !_commonLongWords.contains(lower);
+      if (isHard) {
+        spans.add(
+          TextSpan(
+            text: tok,
+            style: TextStyle(
+              color: Colors.white,
+              decoration: TextDecoration.underline,
+              decorationStyle: TextDecorationStyle.dotted,
+              decorationColor: accent,
+              decorationThickness: 1.8,
+            ),
+            recognizer: TapGestureRecognizer()..onTap = () => _lookupTappedWord(tok),
+          ),
+        );
+      } else {
+        spans.add(TextSpan(text: tok));
+      }
+    }
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 16, color: Colors.white, height: 1.35),
+        children: spans,
+      ),
+    );
+  }
+
   Widget _buildWordDetailCard(WordEntry entry, Color accent, Color cardBg) {
     return Card(
       color: cardBg,
@@ -530,73 +608,111 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
-        child: ListView(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
+        child: SelectionArea(
+          child: ListView(
+            children: [
+              if (_wordHistory.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10.0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ActionChip(
+                      avatar: Icon(Icons.arrow_back_rounded, size: 16, color: accent),
+                      label: Text(
+                        "Back to ${_wordHistory.last.word}",
+                        style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w600),
+                      ),
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide(color: accent.withOpacity(0.5)),
+                      onPressed: () {
+                        final prev = _wordHistory.removeLast();
+                        setState(() {
+                          _selectedWord = prev;
+                          _searchController.text = prev.word;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.word,
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        if (entry.ipa != null && entry.ipa!.isNotEmpty)
+                          Text(
+                            entry.ipa!,
+                            style: TextStyle(fontSize: 16, color: accent, fontStyle: FontStyle.italic),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: "Copy word & meaning",
+                    icon: Icon(Icons.copy_rounded, color: accent, size: 22),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: _formatEntryText(entry)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1)),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    tooltip: "Share word & meaning",
+                    icon: Icon(Icons.share_rounded, color: accent, size: 22),
+                    onPressed: () => Share.share(_formatEntryText(entry)),
+                  ),
+                  IconButton(
+                    tooltip: "Pronounce",
+                    iconSize: 30,
+                    icon: Icon(Icons.volume_up_rounded, color: accent),
+                    onPressed: () => TtsService.instance.speak(entry.word),
+                  ),
+                ],
+              ),
+              const Divider(color: Colors.white24, height: 28),
+              ...entry.senses.map((sense) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.word,
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                      if (entry.ipa != null)
-                        Text(
-                          entry.ipa!,
-                          style: TextStyle(fontSize: 16, color: accent, fontStyle: FontStyle.italic),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _isWireframe ? Colors.transparent : Colors.white12,
+                          borderRadius: BorderRadius.circular(_isWireframe ? 20 : 6),
+                          border: Border.all(
+                            color: _isWireframe ? const Color(0xFF6B7280) : Colors.transparent,
+                            width: 1.0,
+                          ),
                         ),
+                        child: Text(
+                          sense.partOfSpeech.toUpperCase(),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white70),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildInteractiveDefinition(sense.definition, accent),
+                      if (sense.example != null && sense.example!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          "“${sense.example}”",
+                          style: const TextStyle(fontSize: 14, color: Colors.white60, fontStyle: FontStyle.italic),
+                        ),
+                      ]
                     ],
                   ),
-                ),
-                IconButton(
-                  iconSize: 36,
-                  icon: Icon(Icons.volume_up_rounded, color: accent),
-                  onPressed: () => TtsService.instance.speak(entry.word),
-                ),
-              ],
-            ),
-            const Divider(color: Colors.white24, height: 28),
-            ...entry.senses.map((sense) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: _isWireframe ? Colors.transparent : Colors.white12,
-                        borderRadius: BorderRadius.circular(_isWireframe ? 20 : 6),
-                        border: Border.all(
-                          color: _isWireframe ? const Color(0xFF6B7280) : Colors.transparent,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        sense.partOfSpeech.toUpperCase(),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white70),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      sense.definition,
-                      style: const TextStyle(fontSize: 16, color: Colors.white, height: 1.3),
-                    ),
-                    if (sense.example != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        "“${sense.example}”",
-                        style: const TextStyle(fontSize: 14, color: Colors.white60, fontStyle: FontStyle.italic),
-                      ),
-                    ]
-                  ],
-                ),
-              );
-            }),
-          ],
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
