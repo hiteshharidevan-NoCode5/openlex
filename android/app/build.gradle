@@ -1,3 +1,7 @@
+def kp = new Properties()
+def kpf = rootProject.file('key.properties')
+if (kpf.exists()) { kp.load(new FileInputStream(kpf)) }
+
 plugins {
     id "com.android.application"
     id "kotlin-android"
@@ -31,9 +35,19 @@ android {
         abortOnError false
     }
 
+    signingConfigs {
+        release {
+            if (kpf.exists()) {
+                keyAlias kp['keyAlias']
+                keyPassword kp['keyPassword']
+                storeFile file(kp['storeFile'])
+                storePassword kp['storePassword']
+            }
+        }
+    }
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = kpf.exists() ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             shrinkResources false
         }
