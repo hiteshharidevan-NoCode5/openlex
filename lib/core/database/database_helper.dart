@@ -400,9 +400,11 @@ class DatabaseHelper {
     );
 
     List<SenseItem> senses = defRows.map((row) {
+      final hasSimple = row.containsKey("simple_definition");
       return SenseItem(
         partOfSpeech: row['part_of_speech'] as String,
         definition: row['definition'] as String,
+        simpleDefinition: hasSimple ? row['simple_definition'] as String? : null,
         example: row['example'] as String?,
       );
     }).toList();

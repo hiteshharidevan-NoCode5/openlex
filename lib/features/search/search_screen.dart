@@ -64,14 +64,17 @@ class _SearchScreenState extends State<SearchScreen> {
       (item) => (item['word'] ?? '').toString().toLowerCase() == clean,
       orElse: () => results.first,
     );
-    if (_selectedWord != null) _wordHistory.add(_selectedWord!);
-    _searchController.text = match['word'].toString();
-    _selectWord(match['id'] as int, isAdvanced: match['isAdvanced'] ?? false);
+    final details = await DatabaseHelper.instance.getWordDetails(match['id'] as int, isAdvanced: match['isAdvanced'] ?? false);
+    if (!mounted || details == null) return;
+    _showPeekSheet(details, match['isAdvanced'] ?? false);
   }
   WordEntry? _wotd;
   int _wotdOff = 0;
   bool _isAdvanced = false;
   bool _isIncognito = true;
+  bool _isPlainMode = true;
+  bool _showWordRoots = true;
+  final Set<int> _expandedScholarSenses = {};
   bool _isListening = false;
   String _themeMode = 'amber'; // 'amber', 'teal', or 'wireframe'
 
@@ -714,6 +717,70 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  void _showPeekSheet(WordEntry details, bool isAdv) {
+    final accent = currentAccent;
+    final sense = details.senses.isNotEmpty ? details.senses.first : null;
+    final defText = sense == null ? "" : (_isPlainMode ? (sense.simpleDefinition ?? sense.definition) : sense.definition);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text("Tap-to-Peek: ${details.word}", style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+              IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
+            ]),
+            if (sense != null) Text(sense.partOfSpeech.toUpperCase(), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(defText, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight, child: TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                if (_selectedWord != null) _wordHistory.add(_selectedWord!);
+                _searchController.text = details.word;
+                _selectWord(details.id, isAdvanced: isAdv);
+              },
+              child: Text("View Full Entry →", style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWordBreakdown(String word, Color accent) {
+    if (!_showWordRoots) return const SizedBox.shrink();
+    const roots = {
+      "enter": "enter- (intestines)", "neur": "neur- (nerve)", "itis": "-itis (inflammation)",
+      "rota": "rota- (wheel-shaped)", "virus": "virus (poison/germ)", "bio": "bio- (life)",
+      "logy": "-logy (study of)", "path": "path- (disease)", "derm": "derm- (skin)",
+      "gastr": "gastr- (stomach)", "card": "card- (heart)", "psych": "psych- (mind)",
+      "auto": "auto- (self)", "phil": "phil- (loving)", "phob": "phob- (fear of)",
+      "tele": "tele- (far/distant)", "scope": "-scope (instrument for viewing)",
+    };
+    final w = word.toLowerCase();
+    final hits = roots.entries.where((e) => w.contains(e.key)).map((e) => e.value).toList();
+    if (hits.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text("WORD BREAKDOWN", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: accent)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 6, children: hits.map((h) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: Colors.white10, borderRadius: BorderRadius.circular(8), border: Border.all(color: accent.withOpacity(0.4))),
+          child: Text(h, style: const TextStyle(fontSize: 12, color: Colors.white)),
+        )).toList()),
+      ]),
+    );
+  }
+
   Widget _buildWordDetailCard(WordEntry entry, Color accent, Color cardBg) {
     return Card(
       color: cardBg,
@@ -794,8 +861,36 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ],
               ),
-              const Divider(color: Colors.white24, height: 28),
-              ...entry.senses.map((sense) {
+              const Divider(color: Colors.white24, height: 24),
+              Row(children: [
+                ChoiceChip(
+                  label: const Text("Plain English", style: TextStyle(fontSize: 12)),
+                  selected: _isPlainMode,
+                  selectedColor: accent.withOpacity(0.25),
+                  onSelected: (_) => setState(() => _isPlainMode = true),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text("Scholar", style: TextStyle(fontSize: 12)),
+                  selected: !_isPlainMode,
+                  selectedColor: accent.withOpacity(0.25),
+                  onSelected: (_) => setState(() => _isPlainMode = false),
+                ),
+                const Spacer(),
+                FilterChip(
+                  label: const Text("Roots", style: TextStyle(fontSize: 11)),
+                  selected: _showWordRoots,
+                  selectedColor: accent.withOpacity(0.25),
+                  onSelected: (v) => setState(() => _showWordRoots = v),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              ...entry.senses.asMap().entries.map((e) {
+                final idx = e.key;
+                final sense = e.value;
+                final hasPlain = sense.simpleDefinition != null && sense.simpleDefinition!.isNotEmpty;
+                final primaryText = (_isPlainMode && hasPlain) ? sense.simpleDefinition! : sense.definition;
+                final showAlt = _isPlainMode && hasPlain && _expandedScholarSenses.contains(idx);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16.0),
                   child: Column(
@@ -817,7 +912,18 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      _buildInteractiveDefinition(sense.definition, accent),
+                      _buildInteractiveDefinition(primaryText, accent),
+                      if (_isPlainMode && hasPlain)
+                        TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 28)),
+                          onPressed: () => setState(() => showAlt ? _expandedScholarSenses.remove(idx) : _expandedScholarSenses.add(idx)),
+                          child: Text(showAlt ? "Hide Scholar Definition" : "Show Scholar Definition", style: TextStyle(fontSize: 12, color: accent)),
+                        ),
+                      if (showAlt)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4, bottom: 4),
+                          child: _buildInteractiveDefinition(sense.definition, accent),
+                        ),
                       if (sense.example != null && sense.example!.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(
@@ -829,6 +935,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 );
               }),
+              _buildWordBreakdown(entry.word, accent),
               if (entry.synonyms.isNotEmpty) ...[
                 const Divider(color: Colors.white24, height: 24),
                 Text("SYNONYMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: accent)),

@@ -1,11 +1,13 @@
 class SenseItem {
   final String partOfSpeech;
   final String definition;
+  final String? simpleDefinition;
   final String? example;
 
   SenseItem({
     required this.partOfSpeech,
     required this.definition,
+    this.simpleDefinition,
     this.example,
   });
 }
