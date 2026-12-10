@@ -1,12 +1,12 @@
-def kp = new Properties()
-def kpf = rootProject.file('key.properties')
-if (kpf.exists()) { kp.load(new FileInputStream(kpf)) }
-
 plugins {
     id "com.android.application"
     id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
 }
+
+def kp = new Properties()
+def kpf = rootProject.file('key.properties')
+if (kpf.exists()) { kp.load(new FileInputStream(kpf)) }
 
 android {
     namespace = "com.example.openlex"
