@@ -33,3 +33,4 @@ conn.close()
 with open('thesaurus.db', 'rb') as f_in, gzip.open('thesaurus.db.gz', 'wb', compresslevel=9) as f_out:
     shutil.copyfileobj(f_in, f_out)
 print(f"Built thesaurus.db.gz with {len(rows)} entries")
+
