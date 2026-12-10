@@ -1,5 +1,8 @@
 name: Build Optional Lexicon Packs
 on:
+  push:
+    branches: [dev]
+    paths: [".github/workflows/build_packs.yml"]
   workflow_dispatch:
 
 permissions:
