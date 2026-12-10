@@ -545,42 +545,7 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Column(
             children: [
               if (!kIsWeb)
-                FutureBuilder<bool>(
-                  future: DatabaseHelper.instance.isAdvancedDownloaded(),
-                  builder: (context, snapshot) {
-                  final isDownloaded = snapshot.data ?? false;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: ActionChip(
-                        avatar: Icon(
-                          isDownloaded ? Icons.check_circle_outline : Icons.cloud_download_outlined,
-                          size: 16,
-                          color: _isWireframe
-                              ? Colors.white
-                              : (isDownloaded ? currentAccent : currentAccent),
-                        ),
-                        label: Text(
-                          isDownloaded ? "Expanded Lexicon Active" : "Expand Lexicon (+700k)",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: _isWireframe ? Colors.white : Colors.white70,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        backgroundColor: _isWireframe ? Colors.transparent : cardBg,
-                        side: BorderSide(
-                          color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
-                          width: _isWireframe ? 1.2 : 0.0,
-                        ),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        onPressed: () => _setMode(true),
-                      ),
-                    ),
-                  );
-                },
-              ),
+                
               TextField(
                 focusNode: _searchFocusNode,
                 controller: _searchController,
