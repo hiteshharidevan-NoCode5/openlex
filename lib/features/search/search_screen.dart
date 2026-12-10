@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +24,51 @@ class _SearchScreenState extends State<SearchScreen> {
   int _selectedIndex = -1;
   List<Map<String, dynamic>> _suggestions = [];
   WordEntry? _selectedWord;
+  final List<WordEntry> _wordHistory = [];
+
+  static const Set<String> _commonLongWords = {
+    'because', 'through', 'between', 'against', 'without', 'another',
+    'someone', 'something', 'nothing', 'anything', 'everyone', 'everything',
+    'person', 'people', 'animals', 'country', 'whether', 'however',
+    'already', 'usually', 'general', 'special', 'certain', 'various',
+    'several', 'similar', 'different', 'important', 'possible', 'together',
+    'including', 'following', 'according', 'relating', 'consisting',
+    'pertaining', 'character', 'condition', 'particular', 'especially'
+  };
+
+  String _formatEntryText(WordEntry entry) {
+    final buf = StringBuffer(entry.word);
+    if (entry.ipa != null && entry.ipa!.isNotEmpty) buf.write(' (${entry.ipa})');
+    buf.writeln();
+    for (final s in entry.senses) {
+      buf.writeln('
+[${s.partOfSpeech.toUpperCase()}] ${s.definition}');
+      if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
+    }
+    if (entry.synonyms.isNotEmpty) buf.writeln('\nSynonyms: ${entry.synonyms.join(', ')}');
+    if (entry.antonyms.isNotEmpty) buf.writeln('Antonyms: ${entry.antonyms.join(', ')}');
+    return buf.toString().trim();
+  }
+
+  Future<void> _lookupTappedWord(String rawWord) async {
+    final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z'-]"), '').toLowerCase();
+    if (clean.length < 3) return;
+    final results = await DatabaseHelper.instance.searchPrefix(clean);
+    if (!mounted) return;
+    if (results.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No entry found for "$clean"'), duration: const Duration(seconds: 1)),
+      );
+      return;
+    }
+    final match = results.firstWhere(
+      (item) => (item['word'] ?? '').toString().toLowerCase() == clean,
+      orElse: () => results.first,
+    );
+    if (_selectedWord != null) _wordHistory.add(_selectedWord!);
+    _searchController.text = match['word'].toString();
+    _selectWord(match['id'] as int, isAdvanced: match['isAdvanced'] ?? false);
+  }
   WordEntry? _wotd;
   int _wotdOff = 0;
   bool _isAdvanced = false;
@@ -331,6 +378,117 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  void _showLexiconPacksSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        double? thesaurusProgress;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.library_books_outlined, color: currentAccent),
+                  const SizedBox(width: 10),
+                  const Text("Lexicon Packs", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                ]),
+                const SizedBox(height: 6),
+                const Text("Optional offline add-ons. Toggle or remove anytime.", style: TextStyle(fontSize: 13, color: Colors.white60)),
+                const SizedBox(height: 16),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isThesaurusDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Synonyms & Antonyms", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("WordNet Thesaurus (~3 MB offline)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (thesaurusProgress != null)
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(value: thesaurusProgress, strokeWidth: 2.5, color: currentAccent))
+                        else if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteThesaurusDatabase();
+                              setSheetState(() {});
+                              if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () async {
+                              setSheetState(() => thesaurusProgress = 0.05);
+                              try {
+                                await for (final prog in DatabaseHelper.instance.downloadThesaurusDatabase()) {
+                                  setSheetState(() => thesaurusProgress = prog);
+                                }
+                                setSheetState(() => thesaurusProgress = null);
+                                if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                              } catch (e) {
+                                setSheetState(() => thesaurusProgress = null);
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Download failed: $e")));
+                              }
+                            },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isAdvancedDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Scholar Lexicon (+700k)", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("Literary, medical & rare words (~70 MB)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteAdvancedDatabase();
+                              setState(() => _isAdvanced = false);
+                              setSheetState(() {});
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () { Navigator.pop(ctx); _setMode(true); },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final primaryBg = _isWireframe ? const Color(0xFF000000) : const Color(0xFF0F172A);
@@ -347,6 +505,12 @@ class _SearchScreenState extends State<SearchScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white),
         ),
         actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Lexicon Packs (Thesaurus & Scholar)",
+              icon: Icon(Icons.library_books_outlined, color: currentAccent),
+              onPressed: _showLexiconPacksSheet,
+            ),
           IconButton(
             tooltip: "Theme: ${_themeMode.toUpperCase()} (tap to switch)",
             icon: Icon(
@@ -518,6 +682,39 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  Widget _buildInteractiveDefinition(String text, Color accent) {
+    final tokens = RegExp(r"([a-zA-Z'-]+|[^a-zA-Z'-]+)").allMatches(text);
+    final spans = <InlineSpan>[];
+    for (final m in tokens) {
+      final tok = m.group(0)!;
+      final lower = tok.toLowerCase();
+      final isHard = RegExp(r"^[a-zA-Z]{7,}$").hasMatch(tok) && !_commonLongWords.contains(lower);
+      if (isHard) {
+        spans.add(
+          TextSpan(
+            text: tok,
+            style: TextStyle(
+              color: Colors.white,
+              decoration: TextDecoration.underline,
+              decorationStyle: TextDecorationStyle.dotted,
+              decorationColor: accent,
+              decorationThickness: 1.8,
+            ),
+            recognizer: TapGestureRecognizer()..onTap = () => _lookupTappedWord(tok),
+          ),
+        );
+      } else {
+        spans.add(TextSpan(text: tok));
+      }
+    }
+    return Text.rich(
+      TextSpan(
+        style: const TextStyle(fontSize: 16, color: Colors.white, height: 1.35),
+        children: spans,
+      ),
+    );
+  }
+
   Widget _buildWordDetailCard(WordEntry entry, Color accent, Color cardBg) {
     return Card(
       color: cardBg,
@@ -530,73 +727,141 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
-        child: ListView(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
+        child: SelectionArea(
+          child: ListView(
+            children: [
+              if (_wordHistory.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10.0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ActionChip(
+                      avatar: Icon(Icons.arrow_back_rounded, size: 16, color: accent),
+                      label: Text(
+                        "Back to ${_wordHistory.last.word}",
+                        style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w600),
+                      ),
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide(color: accent.withOpacity(0.5)),
+                      onPressed: () {
+                        final prev = _wordHistory.removeLast();
+                        setState(() {
+                          _selectedWord = prev;
+                          _searchController.text = prev.word;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.word,
+                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        if (entry.ipa != null && entry.ipa!.isNotEmpty)
+                          Text(
+                            entry.ipa!,
+                            style: TextStyle(fontSize: 16, color: accent, fontStyle: FontStyle.italic),
+                          ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: "Copy word & meaning",
+                    icon: Icon(Icons.copy_rounded, color: accent, size: 22),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: _formatEntryText(entry)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1)),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    tooltip: "Share word & meaning",
+                    icon: Icon(Icons.share_rounded, color: accent, size: 22),
+                    onPressed: () => Share.share(_formatEntryText(entry)),
+                  ),
+                  IconButton(
+                    tooltip: "Pronounce",
+                    iconSize: 30,
+                    icon: Icon(Icons.volume_up_rounded, color: accent),
+                    onPressed: () => TtsService.instance.speak(entry.word),
+                  ),
+                ],
+              ),
+              const Divider(color: Colors.white24, height: 28),
+              ...entry.senses.map((sense) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.word,
-                        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                      if (entry.ipa != null)
-                        Text(
-                          entry.ipa!,
-                          style: TextStyle(fontSize: 16, color: accent, fontStyle: FontStyle.italic),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _isWireframe ? Colors.transparent : Colors.white12,
+                          borderRadius: BorderRadius.circular(_isWireframe ? 20 : 6),
+                          border: Border.all(
+                            color: _isWireframe ? const Color(0xFF6B7280) : Colors.transparent,
+                            width: 1.0,
+                          ),
                         ),
+                        child: Text(
+                          sense.partOfSpeech.toUpperCase(),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white70),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildInteractiveDefinition(sense.definition, accent),
+                      if (sense.example != null && sense.example!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          "“${sense.example}”",
+                          style: const TextStyle(fontSize: 14, color: Colors.white60, fontStyle: FontStyle.italic),
+                        ),
+                      ]
                     ],
                   ),
-                ),
-                IconButton(
-                  iconSize: 36,
-                  icon: Icon(Icons.volume_up_rounded, color: accent),
-                  onPressed: () => TtsService.instance.speak(entry.word),
+                );
+              }),
+              if (entry.synonyms.isNotEmpty) ...[
+                const Divider(color: Colors.white24, height: 24),
+                Text("SYNONYMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: accent)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: entry.synonyms.map((s) => ActionChip(
+                    label: Text(s, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                    backgroundColor: _isWireframe ? Colors.transparent : Colors.white10,
+                    side: BorderSide(color: accent.withOpacity(0.45)),
+                    onPressed: () => _lookupTappedWord(s),
+                  )).toList(),
                 ),
               ],
-            ),
-            const Divider(color: Colors.white24, height: 28),
-            ...entry.senses.map((sense) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: _isWireframe ? Colors.transparent : Colors.white12,
-                        borderRadius: BorderRadius.circular(_isWireframe ? 20 : 6),
-                        border: Border.all(
-                          color: _isWireframe ? const Color(0xFF6B7280) : Colors.transparent,
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        sense.partOfSpeech.toUpperCase(),
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white70),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      sense.definition,
-                      style: const TextStyle(fontSize: 16, color: Colors.white, height: 1.3),
-                    ),
-                    if (sense.example != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        "“${sense.example}”",
-                        style: const TextStyle(fontSize: 14, color: Colors.white60, fontStyle: FontStyle.italic),
-                      ),
-                    ]
-                  ],
+              if (entry.antonyms.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text("ANTONYMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.white70)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: entry.antonyms.map((a) => ActionChip(
+                    label: Text(a, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                    backgroundColor: _isWireframe ? Colors.transparent : Colors.white10,
+                    side: const BorderSide(color: Colors.white24),
+                    onPressed: () => _lookupTappedWord(a),
+                  )).toList(),
                 ),
-              );
-            }),
-          ],
+              ],
+            ],
+          ),
         ),
       ),
     );

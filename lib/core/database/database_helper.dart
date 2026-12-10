@@ -14,10 +14,13 @@ class DatabaseHelper {
 
   static Database? _simpleDb;
   static Database? _advancedDb;
+  static Database? _thesaurusDb;
   static DatabaseFactory? _dbFactory;
 
   static const String _scholarDbUrl =
       'https://github.com/hiteshharidevan-NoCode5/openlex/releases/download/v1.0.1/lexicon_700k.db.gz';
+  static const String _thesaurusDbUrl =
+      'https://github.com/hiteshharidevan-NoCode5/openlex/releases/download/packs-v1/thesaurus.db.gz';
 
   DatabaseHelper._init();
 
@@ -37,6 +40,101 @@ class DatabaseHelper {
     final path = join(dbDir, fileName);
     await Directory(dirname(path)).create(recursive: true);
     return path;
+  }
+
+  Future<bool> isThesaurusDownloaded() async {
+    if (kIsWeb) return false;
+    final path = await _getDbFilePath('thesaurus.db');
+    final file = File(path);
+    return await file.exists() && (await file.length()) > 100 * 1024;
+  }
+
+  Stream<double> downloadThesaurusDatabase() async* {
+    if (kIsWeb) {
+      throw UnsupportedError('Thesaurus pack is only supported on native Android.');
+    }
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(_thesaurusDbUrl));
+      final response = await client.send(request);
+      if (response.statusCode != 200) {
+        throw Exception('Failed to download thesaurus: HTTP ${response.statusCode}');
+      }
+      final contentLength = response.contentLength ?? (3 * 1024 * 1024);
+      int bytesReceived = 0;
+
+      final path = await _getDbFilePath('thesaurus.db');
+      final tempFile = File('$path.tmp');
+      final sink = tempFile.openWrite();
+
+      final progressStream = response.stream.map((chunk) {
+        bytesReceived += chunk.length;
+        return chunk;
+      });
+
+      final decompressionFuture = progressStream
+          .transform(gzip.decoder)
+          .pipe(sink);
+
+      while (bytesReceived < contentLength) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        if (contentLength > 0) {
+          yield (bytesReceived / contentLength).clamp(0.0, 0.95);
+        }
+        if (bytesReceived >= contentLength) break;
+      }
+
+      await decompressionFuture;
+      yield 0.98;
+      if (await File(path).exists()) {
+        await File(path).delete();
+      }
+      await tempFile.rename(path);
+      _thesaurusDb = null;
+      yield 1.0;
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> deleteThesaurusDatabase() async {
+    if (_thesaurusDb != null && _thesaurusDb!.isOpen) {
+      await _thesaurusDb!.close();
+      _thesaurusDb = null;
+    }
+    final path = await _getDbFilePath('thesaurus.db');
+    final file = File(path);
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+
+  Future>> getThesaurusForWord(String word) async {
+    if (kIsWeb || !await isThesaurusDownloaded()) {
+      return {'synonyms': [], 'antonyms': []};
+    }
+    try {
+      if (_thesaurusDb == null || !_thesaurusDb!.isOpen) {
+        final path = await _getDbFilePath('thesaurus.db');
+        _thesaurusDb = await factory.openDatabase(path, options: OpenDatabaseOptions(readOnly: true));
+      }
+      final rows = await _thesaurusDb!.query(
+        'thesaurus',
+        where: 'word_lower = ?',
+        whereArgs: [word.trim().toLowerCase()],
+        limit: 1,
+      );
+      if (rows.isEmpty) return {'synonyms': [], 'antonyms': []};
+      final synStr = (rows.first['synonyms'] as String?) ?? '';
+      final antStr = (rows.first['antonyms'] as String?) ?? '';
+      return {
+        'synonyms': synStr.isEmpty ? <String>[] : synStr.split(', ').where((e) => e.isNotEmpty).toList(),
+        'antonyms': antStr.isEmpty ? <String>[] : antStr.split(', ').where((e) => e.isNotEmpty).toList(),
+      };
+    } catch (e) {
+      debugPrint('[OpenLex DB] Thesaurus lookup error: $e');
+      return {'synonyms': [], 'antonyms': []};
+    }
   }
 
   Future<bool> isAdvancedDownloaded() async {
@@ -309,11 +407,16 @@ class DatabaseHelper {
       );
     }).toList();
 
+    final wordText = wordRows.first['word'] as String;
+    final thesaurus = await getThesaurusForWord(wordText);
+
     return WordEntry(
       id: wordRows.first['id'] as int,
-      word: wordRows.first['word'] as String,
+      word: wordText,
       ipa: wordRows.first['ipa'] as String?,
       senses: senses,
+      synonyms: thesaurus['synonyms'] ?? const [],
+      antonyms: thesaurus['antonyms'] ?? const [],
     );
   }
 
