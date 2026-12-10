@@ -15,11 +15,15 @@ class WordEntry {
   final String word;
   final String? ipa;
   final List<SenseItem> senses;
+  final List<String> synonyms;
+  final List<String> antonyms;
 
   WordEntry({
     required this.id,
     required this.word,
     this.ipa,
     required this.senses,
+    this.synonyms = const [],
+    this.antonyms = const [],
   });
 }

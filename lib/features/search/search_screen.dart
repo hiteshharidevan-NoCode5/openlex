@@ -45,6 +45,8 @@ class _SearchScreenState extends State<SearchScreen> {
 [${s.partOfSpeech.toUpperCase()}] ${s.definition}');
       if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
     }
+    if (entry.synonyms.isNotEmpty) buf.writeln('\nSynonyms: ${entry.synonyms.join(', ')}');
+    if (entry.antonyms.isNotEmpty) buf.writeln('Antonyms: ${entry.antonyms.join(', ')}');
     return buf.toString().trim();
   }
 
@@ -376,6 +378,117 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  void _showLexiconPacksSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        double? thesaurusProgress;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.library_books_outlined, color: currentAccent),
+                  const SizedBox(width: 10),
+                  const Text("Lexicon Packs", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                ]),
+                const SizedBox(height: 6),
+                const Text("Optional offline add-ons. Toggle or remove anytime.", style: TextStyle(fontSize: 13, color: Colors.white60)),
+                const SizedBox(height: 16),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isThesaurusDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Synonyms & Antonyms", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("WordNet Thesaurus (~3 MB offline)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (thesaurusProgress != null)
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(value: thesaurusProgress, strokeWidth: 2.5, color: currentAccent))
+                        else if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteThesaurusDatabase();
+                              setSheetState(() {});
+                              if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () async {
+                              setSheetState(() => thesaurusProgress = 0.05);
+                              try {
+                                await for (final prog in DatabaseHelper.instance.downloadThesaurusDatabase()) {
+                                  setSheetState(() => thesaurusProgress = prog);
+                                }
+                                setSheetState(() => thesaurusProgress = null);
+                                if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                              } catch (e) {
+                                setSheetState(() => thesaurusProgress = null);
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Download failed: $e")));
+                              }
+                            },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isAdvancedDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Scholar Lexicon (+700k)", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("Literary, medical & rare words (~70 MB)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteAdvancedDatabase();
+                              setState(() => _isAdvanced = false);
+                              setSheetState(() {});
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () { Navigator.pop(ctx); _setMode(true); },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final primaryBg = _isWireframe ? const Color(0xFF000000) : const Color(0xFF0F172A);
@@ -392,6 +505,12 @@ class _SearchScreenState extends State<SearchScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white),
         ),
         actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Lexicon Packs (Thesaurus & Scholar)",
+              icon: Icon(Icons.library_books_outlined, color: currentAccent),
+              onPressed: _showLexiconPacksSheet,
+            ),
           IconButton(
             tooltip: "Theme: ${_themeMode.toUpperCase()} (tap to switch)",
             icon: Icon(
@@ -711,6 +830,36 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 );
               }),
+              if (entry.synonyms.isNotEmpty) ...[
+                const Divider(color: Colors.white24, height: 24),
+                Text("SYNONYMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: accent)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: entry.synonyms.map((s) => ActionChip(
+                    label: Text(s, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                    backgroundColor: _isWireframe ? Colors.transparent : Colors.white10,
+                    side: BorderSide(color: accent.withOpacity(0.45)),
+                    onPressed: () => _lookupTappedWord(s),
+                  )).toList(),
+                ),
+              ],
+              if (entry.antonyms.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const Text("ANTONYMS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.white70)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: entry.antonyms.map((a) => ActionChip(
+                    label: Text(a, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                    backgroundColor: _isWireframe ? Colors.transparent : Colors.white10,
+                    side: const BorderSide(color: Colors.white24),
+                    onPressed: () => _lookupTappedWord(a),
+                  )).toList(),
+                ),
+              ],
             ],
           ),
         ),
