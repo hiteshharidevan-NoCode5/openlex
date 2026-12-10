@@ -109,7 +109,7 @@ class DatabaseHelper {
     }
   }
 
-  Future>> getThesaurusForWord(String word) async {
+  Future<Map<String, List<String>>> getThesaurusForWord(String word) async {
     if (kIsWeb || !await isThesaurusDownloaded()) {
       return {'synonyms': [], 'antonyms': []};
     }

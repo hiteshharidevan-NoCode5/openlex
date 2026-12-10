@@ -41,8 +41,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (entry.ipa != null && entry.ipa!.isNotEmpty) buf.write(' (${entry.ipa})');
     buf.writeln();
     for (final s in entry.senses) {
-      buf.writeln('
-[${s.partOfSpeech.toUpperCase()}] ${s.definition}');
+      buf.writeln('[${s.partOfSpeech.toUpperCase()}] ${s.definition}');
       if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
     }
     if (entry.synonyms.isNotEmpty) buf.writeln('\nSynonyms: ${entry.synonyms.join(', ')}');
