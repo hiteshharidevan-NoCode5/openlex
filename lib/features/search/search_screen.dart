@@ -491,7 +491,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.white54),
                         ),
                         Text(
-                          "\${_fontScaleLabel(scale)} (\$pct%)",
+                          "${_fontScaleLabel(scale)} ($pct%)",
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accent),
                         ),
                       ],
@@ -543,7 +543,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text("Preview (\$pct%)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent)),
+                            Text("Preview ($pct%)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent)),
                             const SizedBox(height: 4),
                             const Text("serendipity", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
                             const SizedBox(height: 2),
