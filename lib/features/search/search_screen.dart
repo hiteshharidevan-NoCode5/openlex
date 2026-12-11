@@ -459,23 +459,23 @@ class _SearchScreenState extends State<SearchScreen> {
                     const SizedBox(height: 8),
                     Row(
                       children: themes.map((t) {
-                        final selected = _themeMode == t.\$1;
+                        final selected = _themeMode == t.$1;
                         return Padding(
                           padding: const EdgeInsets.only(right: 10),
                           child: ChoiceChip(
                             avatar: CircleAvatar(
                               radius: 7,
-                              backgroundColor: t.\$1 == 'wireframe' ? Colors.transparent : t.\$3,
-                              child: t.\$1 == 'wireframe'
+                              backgroundColor: t.$1 == 'wireframe' ? Colors.transparent : t.$3,
+                              child: t.$1 == 'wireframe'
                                   ? Container(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)))
                                   : null,
                             ),
-                            label: Text(t.\$2, style: TextStyle(color: selected ? Colors.black : Colors.white, fontWeight: FontWeight.w600)),
+                            label: Text(t.$2, style: TextStyle(color: selected ? Colors.black : Colors.white, fontWeight: FontWeight.w600)),
                             selected: selected,
-                            selectedColor: t.\$3,
+                            selectedColor: t.$3,
                             backgroundColor: const Color(0xFF0F172A),
                             onSelected: (_) async {
-                              await _setThemeMode(t.\$1);
+                              await _setThemeMode(t.$1);
                               setSheetState(() {});
                             },
                           ),
