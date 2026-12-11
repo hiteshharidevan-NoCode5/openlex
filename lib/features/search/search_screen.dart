@@ -1,3 +1,4 @@
+import '../../main.dart';
 import 'package:flutter/gestures.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -380,6 +381,190 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+
+  Future<void> _setThemeMode(String mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('pref_theme_mode', mode);
+    if (mounted) setState(() => _themeMode = mode);
+  }
+
+  Future<void> _setFontScale(double scale) async {
+    fontScaleNotifier.value = scale;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('pref_font_scale', scale);
+  }
+
+  String _fontScaleLabel(double scale) {
+    if (scale <= 0.88) return "Small";
+    if (scale <= 1.05) return "Normal";
+    if (scale <= 1.20) return "Large";
+    return "Extra Large";
+  }
+
+  void _showAppearanceSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final scale = fontScaleNotifier.value;
+            final pct = (scale * 100).round();
+            final accent = currentAccent;
+            final isWire = _isWireframe;
+            final themes = [
+              ('amber', 'Amber', const Color(0xFFF59E0B)),
+              ('teal', 'Teal', const Color(0xFF14B8A6)),
+              ('wireframe', 'Wireframe', Colors.white),
+            ];
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "Appearance & Text Size",
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      "THEME",
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.white54),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: themes.map((t) {
+                        final selected = _themeMode == t.\$1;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: ChoiceChip(
+                            avatar: CircleAvatar(
+                              radius: 7,
+                              backgroundColor: t.\$1 == 'wireframe' ? Colors.transparent : t.\$3,
+                              child: t.\$1 == 'wireframe'
+                                  ? Container(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)))
+                                  : null,
+                            ),
+                            label: Text(t.\$2, style: TextStyle(color: selected ? Colors.black : Colors.white, fontWeight: FontWeight.w600)),
+                            selected: selected,
+                            selectedColor: t.\$3,
+                            backgroundColor: const Color(0xFF0F172A),
+                            onSelected: (_) async {
+                              await _setThemeMode(t.\$1);
+                              setSheetState(() {});
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          "TEXT SIZE",
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.1, color: Colors.white54),
+                        ),
+                        Text(
+                          "\${_fontScaleLabel(scale)} (\$pct%)",
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accent),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        const Text("A", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white70)),
+                        Expanded(
+                          child: Slider(
+                            value: scale.clamp(0.85, 1.30),
+                            min: 0.85,
+                            max: 1.30,
+                            divisions: 3,
+                            activeColor: accent,
+                            inactiveColor: Colors.white24,
+                            onChanged: (v) async {
+                              final snapped = double.parse(v.toStringAsFixed(2));
+                              await _setFontScale(snapped);
+                              setSheetState(() {});
+                            },
+                          ),
+                        ),
+                        const Text("A+", style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text("Small", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("Normal", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("Large", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("Extra Large", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isWire ? const Color(0xFF0A0A0A) : const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isWire ? const Color(0xFF4B5563) : accent.withOpacity(0.45)),
+                      ),
+                      child: MediaQuery(
+                        data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(scale)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text("Preview (\$pct%)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: accent)),
+                            const SizedBox(height: 4),
+                            const Text("serendipity", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                            const SizedBox(height: 2),
+                            const Text(
+                              "noun • finding valuable or agreeable things not sought for",
+                              style: TextStyle(fontSize: 13, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showLexiconPacksSheet() {
     showModalBottomSheet(
       context: context,
@@ -519,7 +704,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Icons.palette_outlined,
               color: currentAccent,
             ),
-            onPressed: _toggleTheme,
+            onPressed: _showAppearanceSheet,
           ),
           IconButton(
             tooltip: _isIncognito ? "Incognito Active (No History)" : "History Enabled",
