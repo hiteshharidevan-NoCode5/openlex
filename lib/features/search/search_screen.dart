@@ -544,8 +544,6 @@ class _SearchScreenState extends State<SearchScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             children: [
-              if (!kIsWeb)
-                
               TextField(
                 focusNode: _searchFocusNode,
                 controller: _searchController,
