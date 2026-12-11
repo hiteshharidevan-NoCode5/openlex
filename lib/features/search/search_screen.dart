@@ -50,6 +50,48 @@ class _SearchScreenState extends State<SearchScreen> {
     return buf.toString().trim();
   }
 
+  static const MethodChannel _processTextChannel = MethodChannel('openlex/process_text');
+
+  Future<void> _initCrossAppLookup() async {
+    if (kIsWeb) return;
+    _processTextChannel.setMethodCallHandler((call) async {
+      if (call.method == 'processTextLookup' && call.arguments is String) {
+        await _handleExternalLookup(call.arguments as String);
+      }
+    });
+    try {
+      final initialWord = await _processTextChannel.invokeMethod<String>('getInitialLookupWord');
+      if (initialWord != null && initialWord.isNotEmpty) {
+        await _handleExternalLookup(initialWord);
+      }
+    } catch (e) {
+      debugPrint('[OpenLex] Cross-app lookup init skipped: $e');
+    }
+  }
+
+  Future<void> _handleExternalLookup(String rawWord) async {
+    final clean = rawWord.trim().toLowerCase();
+    if (clean.length < 2) return;
+    final results = await DatabaseHelper.instance.searchPrefix(clean);
+    if (!mounted) return;
+    if (results.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No OpenLex entry found for "$clean"'), duration: const Duration(seconds: 2)),
+      );
+      return;
+    }
+    final match = results.firstWhere(
+      (item) => (item['word'] ?? '').toString().toLowerCase() == clean,
+      orElse: () => results.first,
+    );
+    final details = await DatabaseHelper.instance.getWordDetails(
+      match['id'] as int,
+      isAdvanced: match['isAdvanced'] ?? false,
+    );
+    if (!mounted || details == null) return;
+    _showPeekSheet(details, match['isAdvanced'] ?? false);
+  }
+
   Future<void> _lookupTappedWord(String rawWord) async {
     final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z'-]"), '').toLowerCase();
     if (clean.length < 3) return;
@@ -116,6 +158,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _loadThemePref();
     _loadWotd();
+    _initCrossAppLookup();
     _searchFocusNode = FocusNode(onKeyEvent: (node, event) {
       if (_suggestions.isEmpty) return KeyEventResult.ignored;
       if (event is KeyDownEvent) {
