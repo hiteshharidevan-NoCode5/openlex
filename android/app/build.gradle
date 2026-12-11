@@ -47,7 +47,7 @@ android {
     }
     buildTypes {
         release {
-            signingConfig = kpf.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig = signingConfigs.release
             minifyEnabled false
             shrinkResources false
         }

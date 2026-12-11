@@ -1,7 +1,7 @@
 name: openlex
 description: "OpenLex — The Lightweight, Dual-Tier Offline Lexicon"
 publish_to: "none"
-version: 1.5.0+6
+version: 1.6.2+10
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
