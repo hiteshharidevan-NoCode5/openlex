@@ -271,12 +271,17 @@ class DatabaseHelper {
     }
   }
 
+  static const int _bundledCoreDbVersion = 2;
+  static const String _coreDbVersionKey = 'core_db_asset_version';
+
   Future<Database> _initSimpleDB() async {
     final path = await _getDbFilePath('core_advanced_v1.db');
+    final prefs = await SharedPreferences.getInstance();
+    final installedVersion = prefs.getInt(_coreDbVersionKey) ?? 1;
 
     final exists = await factory.databaseExists(path);
-    if (!exists) {
-      debugPrint('[OpenLex DB] Loading assets/db/advanced_dict.db...');
+    if (!exists || installedVersion < _bundledCoreDbVersion) {
+      debugPrint('[OpenLex DB] Refreshing assets/db/advanced_dict.db (v$_bundledCoreDbVersion)...');
       ByteData data = await rootBundle.load('assets/db/advanced_dict.db');
       Uint8List bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
 
@@ -285,7 +290,8 @@ class DatabaseHelper {
       } else {
         await File(path).writeAsBytes(bytes, flush: true);
       }
-      debugPrint('[OpenLex DB] simple_dict.db initialized successfully.');
+      await prefs.setInt(_coreDbVersionKey, _bundledCoreDbVersion);
+      debugPrint('[OpenLex DB] Core database updated to v$_bundledCoreDbVersion.');
     }
 
     return await factory.openDatabase(path);
