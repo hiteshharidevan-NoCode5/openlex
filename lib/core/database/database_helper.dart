@@ -388,7 +388,7 @@ class DatabaseHelper {
     }
   }
 
-  static String _fixArticle(String t) => t.replaceAllMapped(RegExp(r"\b([Aa])\s+([aeiouAEIOU][a-zA-Z]*)"), (m) => RegExp(r"^(uni|use|eu|one$)", caseSensitive: false).hasMatch(m[2]!) ? "${m[1]} ${m[2]}" : "${m[1] == "A" ? "An" : "an"} ${m[2]}");
+  static String _fixArticle(String t) => t.replaceAllMapped(RegExp(r"\b([Aa])\s+([aeiouAEIOU][a-zA-Z]*)"), (m) => RegExp(r"^(uni|use|eu|one$)", caseSensitive: false).hasMatch(m[2]!) ? "${m[1]} ${m[2]}" : "${m[1] == 'A' ? 'An' : 'an'} ${m[2]}");
 
   Future<WordEntry?> getWordDetails(int wordId, {bool isAdvanced = false}) async {
     final db = await _getDatabase(isAdvanced: isAdvanced);
