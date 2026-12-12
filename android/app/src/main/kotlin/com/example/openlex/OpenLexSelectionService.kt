@@ -401,9 +401,9 @@ class OpenLexSelectionService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.END
-            x = dp(20)
-            y = dp(96)
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(16)
+            y = dp(72)
         }
         try {
             wm.addView(pill, params)
