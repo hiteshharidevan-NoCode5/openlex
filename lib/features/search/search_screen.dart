@@ -80,7 +80,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _handleExternalLookup(String rawWord) async {
     final clean = rawWord.trim().toLowerCase();
     if (clean.length < 2) return;
-    final results = await DatabaseHelper.instance.searchPrefix(clean);
+    final results = await DatabaseHelper.instance.searchPrefix(clean, limit: 50);
     if (!mounted) return;
     if (results.isEmpty) {
       if (widget.isPeekOverlay) {

@@ -3,7 +3,7 @@ package com.example.openlex
 object SmartLookupFilter {
     fun extractGenuineLookupWord(raw: String): String? {
         val trimmed = raw.trim().trim('"', '\'', '.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '“', '”', '‘', '’')
-        if (trimmed.length < 2 || trimmed.length > 48) return null
+        if (trimmed.length < 3 || trimmed.length > 48) return null
 
         val lower = trimmed.lowercase()
         if (lower.contains("http://") || lower.contains("https://") || lower.contains("www.") ||
