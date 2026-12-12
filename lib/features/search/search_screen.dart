@@ -625,7 +625,7 @@ class _SearchScreenState extends State<SearchScreen> {
     bool peekEnabled = prefs.getBool("peek_enabled") ?? false;
     final rawAllowed = prefs.getString("peek_allowed_apps") ?? "";
     final Set<String> allowed = rawAllowed.split(",").map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
-    List> apps = [];
+    final List> apps = [];
     try {
       const ch = MethodChannel("openlex/process_text");
       final res = await ch.invokeMethod<List<dynamic>>("getInstalledApps");
