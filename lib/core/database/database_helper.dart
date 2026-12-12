@@ -412,7 +412,7 @@ class DatabaseHelper {
       return SenseItem(
         partOfSpeech: row['part_of_speech'] as String,
         definition: _fixArticle(row['definition'] as String),
-        simpleDefinition: hasSimple ? row['simple_definition'] != null ? _fixArticle(row['simple_definition'] as String) : null,
+        simpleDefinition: (hasSimple && row['simple_definition'] != null) ? _fixArticle(row['simple_definition'] as String) : null,
         example: row['example'] as String?,
       );
     }).toList();
