@@ -1,6 +1,8 @@
 package com.example.openlex
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
@@ -30,6 +32,16 @@ class OpenLexSelectionService : AccessibilityService() {
     private var overlayView: View? = null
     private var tts: TextToSpeech? = null
     private var isPlainMode: Boolean = true
+    private var clipboardManager: ClipboardManager? = null
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+        try {
+            val clip = clipboardManager?.primaryClip ?: return@OnPrimaryClipChangedListener
+            if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+            val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return@OnPrimaryClipChangedListener
+            triggerWordLookup(text, delayMs = 150L)
+        } catch (_: Exception) {}
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -38,6 +50,8 @@ class OpenLexSelectionService : AccessibilityService() {
                 tts?.language = Locale.US
             }
         }
+        clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboardManager?.addPrimaryClipChangedListener(clipListener)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -46,8 +60,11 @@ class OpenLexSelectionService : AccessibilityService() {
         if (pkg == packageName || pkg == "com.android.systemui") return
 
         val rawSelection = extractSelectionFromAllWindows(event) ?: return
-        val clean = SmartLookupFilter.extractGenuineLookupWord(rawSelection) ?: return
+        triggerWordLookup(rawSelection, delayMs = 350L)
+    }
 
+    private fun triggerWordLookup(rawText: String, delayMs: Long) {
+        val clean = SmartLookupFilter.extractGenuineLookupWord(rawText) ?: return
         pendingRunnable?.let { handler.removeCallbacks(it) }
         val task = Runnable {
             val now = System.currentTimeMillis()
@@ -55,11 +72,11 @@ class OpenLexSelectionService : AccessibilityService() {
             lastTriggeredWord = clean
             lastTriggerTime = now
 
-            val entry = lookupInLocalDb(clean) ?: return@Runnable
+            val entry = lookupInLocalDbs(clean) ?: return@Runnable
             showFloatingPeekCard(entry)
         }
         pendingRunnable = task
-        handler.postDelayed(task, 350L)
+        handler.postDelayed(task, delayMs)
     }
 
     private fun extractSelectionFromAllWindows(event: AccessibilityEvent): String? {
@@ -113,28 +130,47 @@ class OpenLexSelectionService : AccessibilityService() {
         val scholarDef: String
     )
 
-    private fun lookupInLocalDb(cleanWord: String): QuickEntry? {
-        val candidates = listOf(
-            File(applicationInfo.dataDir, "app_flutter/core_advanced_v1.db"),
-            File(filesDir, "core_advanced_v1.db"),
-            File(applicationInfo.dataDir, "databases/core_advanced_v1.db")
+    private fun lookupInLocalDbs(cleanWord: String): QuickEntry? {
+        val dbNames = listOf("core_advanced_v1.db", "scholar_dict.db")
+        val baseDirs = listOf(
+            File(applicationInfo.dataDir, "databases"),
+            File(applicationInfo.dataDir, "app_flutter"),
+            filesDir
         )
-        val dbFile = candidates.firstOrNull { it.exists() && it.length() > 0 } ?: return null
+        for (name in dbNames) {
+            for (dir in baseDirs) {
+                val f = File(dir, name)
+                if (f.exists() && f.length() > 0) {
+                    querySingleDb(f, cleanWord)?.let { return it }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun querySingleDb(dbFile: File, cleanWord: String): QuickEntry? {
         var db: SQLiteDatabase? = null
         try {
             db = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
-            val cursor = db.rawQuery(
-                """
+            var hasSimple = false
+            db.rawQuery("PRAGMA table_info(definitions)", null).use { pragma ->
+                while (pragma.moveToNext()) {
+                    if (pragma.getString(1) == "simple_definition") {
+                        hasSimple = true
+                        break
+                    }
+                }
+            }
+            val simpleExpr = if (hasSimple) "COALESCE(d.simple_definition, d.definition)" else "d.definition"
+            val sql = """
                 SELECT w.word, COALESCE(w.ipa, ''), COALESCE(d.part_of_speech, ''),
-                       COALESCE(d.simple_definition, d.definition), d.definition
+                       $simpleExpr, d.definition
                 FROM words w
                 JOIN definitions d ON d.word_id = w.id
                 WHERE w.word_lower = ?
                 LIMIT 1
-                """.trimIndent(),
-                arrayOf(cleanWord.lowercase())
-            )
-            cursor.use { c ->
+            """.trimIndent()
+            db.rawQuery(sql, arrayOf(cleanWord.lowercase())).use { c ->
                 if (c.moveToFirst()) {
                     return QuickEntry(
                         word = c.getString(0),
@@ -313,6 +349,9 @@ class OpenLexSelectionService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        try {
+            clipboardManager?.removePrimaryClipChangedListener(clipListener)
+        } catch (_: Exception) {}
         dismissOverlay()
         tts?.shutdown()
         super.onDestroy()
