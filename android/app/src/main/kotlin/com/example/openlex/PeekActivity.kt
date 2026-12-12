@@ -65,8 +65,14 @@ class PeekActivity : FlutterActivity() {
         val raw = when (intent.action) {
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
-            "colordict.intent.action.SEARCH" -> intent.getStringExtra("EXTRA_QUERY")
-            "aard2.lookup" -> intent.getStringExtra("query") ?: intent.dataString?.substringAfterLast("/")
+            "colordict.intent.action.SEARCH",
+            "com.socialnmobile.colordict.intent.action.SEARCH",
+            "goldendict.intent.action.SEARCH",
+            "com.lingvo.action.SEARCH",
+            "aard2.lookup" -> intent.getStringExtra("EXTRA_QUERY")
+                ?: intent.getStringExtra("query")
+                ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+                ?: intent.dataString?.substringAfterLast("/")
             else -> intent.getStringExtra("peek_word")
         }
         val clean = SmartLookupFilter.extractGenuineLookupWord(raw ?: "")

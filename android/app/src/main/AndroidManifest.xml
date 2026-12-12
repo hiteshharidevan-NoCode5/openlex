@@ -24,7 +24,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Translucent Overlay Activity for Selection Toolbar, Share Sheet & Ebook Readers (ColorDict/Moon+/KOReader) -->
         <activity
             android:name=".PeekActivity"
             android:exported="true"
@@ -48,15 +47,14 @@
             </intent-filter>
             <intent-filter>
                 <action android:name="colordict.intent.action.SEARCH" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-            <intent-filter>
+                <action android:name="com.socialnmobile.colordict.intent.action.SEARCH" />
+                <action android:name="goldendict.intent.action.SEARCH" />
+                <action android:name="com.lingvo.action.SEARCH" />
                 <action android:name="aard2.lookup" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
-        <!-- Optional Instant Highlight Lookup Service (pops up on 1–3 word selection without tapping toolbar) -->
         <service
             android:name=".OpenLexSelectionService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

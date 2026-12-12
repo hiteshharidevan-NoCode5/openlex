@@ -2,48 +2,319 @@ package com.example.openlex
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.io.File
+import java.util.Locale
 
 class OpenLexSelectionService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var pendingRunnable: Runnable? = null
     private var lastTriggeredWord: String? = null
     private var lastTriggerTime: Long = 0L
+    private var overlayView: View? = null
+    private var tts: TextToSpeech? = null
+    private var isPlainMode: Boolean = true
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale.US
+            }
+        }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return
+        if (event == null) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == packageName) return
+        if (pkg == packageName || pkg == "com.android.systemui") return
 
-        val fullText = event.text?.joinToString(" ") ?: event.source?.text?.toString() ?: return
-        val start = event.fromIndex
-        val end = event.toIndex
-        if (start < 0 || end <= start || end > fullText.length) return
+        val rawSelection = extractSelectionFromAllWindows(event) ?: return
+        val clean = SmartLookupFilter.extractGenuineLookupWord(rawSelection) ?: return
 
-        val selected = fullText.substring(start, end)
-        val clean = SmartLookupFilter.extractGenuineLookupWord(selected) ?: return
-
-        // Debounce 450ms so drag-handles finish moving before popping up
         pendingRunnable?.let { handler.removeCallbacks(it) }
         val task = Runnable {
             val now = System.currentTimeMillis()
-            if (clean == lastTriggeredWord && (now - lastTriggerTime) < 3000L) return@Runnable
+            if (clean == lastTriggeredWord && (now - lastTriggerTime) < 3500L) return@Runnable
             lastTriggeredWord = clean
             lastTriggerTime = now
 
-            val peekIntent = Intent(this, PeekActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                putExtra("peek_word", clean)
-            }
-            startActivity(peekIntent)
+            val entry = lookupInLocalDb(clean) ?: return@Runnable
+            showFloatingPeekCard(entry)
         }
         pendingRunnable = task
-        handler.postDelayed(task, 450L)
+        handler.postDelayed(task, 350L)
+    }
+
+    private fun extractSelectionFromAllWindows(event: AccessibilityEvent): String? {
+        val fullText = event.text?.joinToString(" ") ?: event.source?.text?.toString()
+        val start = event.fromIndex
+        val end = event.toIndex
+        if (!fullText.isNullOrEmpty() && start >= 0 && end > start && end <= fullText.length) {
+            return fullText.substring(start, end)
+        }
+
+        event.source?.let { src ->
+            findSelectedTextInTree(src, 0)?.let { return it }
+        }
+
+        rootInActiveWindow?.let { root ->
+            findSelectedTextInTree(root, 0)?.let { return it }
+        }
+
+        try {
+            for (win in windows) {
+                val root = win.root ?: continue
+                if (root.packageName?.toString() == packageName) continue
+                findSelectedTextInTree(root, 0)?.let { return it }
+            }
+        } catch (_: Exception) {}
+
+        return null
+    }
+
+    private fun findSelectedTextInTree(node: AccessibilityNodeInfo?, depth: Int): String? {
+        if (node == null || depth > 18) return null
+        val t = node.text?.toString()
+        val sStart = node.textSelectionStart
+        val sEnd = node.textSelectionEnd
+        if (!t.isNullOrEmpty() && sStart >= 0 && sEnd > sStart && sEnd <= t.length) {
+            return t.substring(sStart, sEnd)
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = findSelectedTextInTree(child, depth + 1)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    data class QuickEntry(
+        val word: String,
+        val ipa: String,
+        val pos: String,
+        val plainDef: String,
+        val scholarDef: String
+    )
+
+    private fun lookupInLocalDb(cleanWord: String): QuickEntry? {
+        val candidates = listOf(
+            File(applicationInfo.dataDir, "app_flutter/core_advanced_v1.db"),
+            File(filesDir, "core_advanced_v1.db"),
+            File(applicationInfo.dataDir, "databases/core_advanced_v1.db")
+        )
+        val dbFile = candidates.firstOrNull { it.exists() && it.length() > 0 } ?: return null
+        var db: SQLiteDatabase? = null
+        try {
+            db = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY)
+            val cursor = db.rawQuery(
+                """
+                SELECT w.word, COALESCE(w.ipa, ''), COALESCE(d.part_of_speech, ''),
+                       COALESCE(d.simple_definition, d.definition), d.definition
+                FROM words w
+                JOIN definitions d ON d.word_id = w.id
+                WHERE w.word_lower = ?
+                LIMIT 1
+                """.trimIndent(),
+                arrayOf(cleanWord.lowercase())
+            )
+            cursor.use { c ->
+                if (c.moveToFirst()) {
+                    return QuickEntry(
+                        word = c.getString(0),
+                        ipa = c.getString(1),
+                        pos = c.getString(2),
+                        plainDef = c.getString(3),
+                        scholarDef = c.getString(4)
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            db?.close()
+        }
+        return null
+    }
+
+    private fun dp(v: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics
+    ).toInt()
+
+    private fun showFloatingPeekCard(entry: QuickEntry) {
+        dismissOverlay()
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+
+        val rootBackdrop = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#55000000"))
+            setOnClickListener { dismissOverlay() }
+        }
+
+        val cardBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#F50F172A"))
+            cornerRadii = floatArrayOf(
+                dp(20).toFloat(), dp(20).toFloat(),
+                dp(20).toFloat(), dp(20).toFloat(),
+                0f, 0f, 0f, 0f
+            )
+            setStroke(dp(1), Color.parseColor("#3338BDF8"))
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg
+            setPadding(dp(20), dp(16), dp(20), dp(24))
+            setOnTouchListener { _, _ -> true }
+        }
+
+        val headerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val titleView = TextView(this).apply {
+            text = if (entry.ipa.isNotEmpty()) "${entry.word}  /${entry.ipa}/" else entry.word
+            setTextColor(Color.WHITE)
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val speakBtn = TextView(this).apply {
+            text = "🔊"
+            textSize = 18f
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener {
+                tts?.speak(entry.word, TextToSpeech.QUEUE_FLUSH, null, "openlex_peek")
+            }
+        }
+
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 18f
+            setPadding(dp(10), dp(4), dp(4), dp(4))
+            setOnClickListener { dismissOverlay() }
+        }
+
+        headerRow.addView(titleView)
+        headerRow.addView(speakBtn)
+        headerRow.addView(closeBtn)
+
+        val subRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(10))
+        }
+
+        val posView = TextView(this).apply {
+            text = entry.pos.uppercase()
+            setTextColor(Color.parseColor("#2DD4BF"))
+            textSize = 11f
+            setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val defView = TextView(this).apply {
+            text = if (isPlainMode) entry.plainDef else entry.scholarDef
+            setTextColor(Color.parseColor("#F1F5F9"))
+            textSize = 16f
+            setLineSpacing(0f, 1.35f)
+        }
+
+        val modeToggle = TextView(this).apply {
+            text = if (isPlainMode) "✓ Plain English  |  Scholar" else "Plain English  |  ✓ Scholar"
+            setTextColor(Color.parseColor("#38BDF8"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setOnClickListener {
+                isPlainMode = !isPlainMode
+                text = if (isPlainMode) "✓ Plain English  |  Scholar" else "Plain English  |  ✓ Scholar"
+                defView.text = if (isPlainMode) entry.plainDef else entry.scholarDef
+            }
+        }
+
+        subRow.addView(posView)
+        subRow.addView(modeToggle)
+
+        val footerBtn = TextView(this).apply {
+            text = "Open Full Entry in OpenLex →"
+            setTextColor(Color.parseColor("#2DD4BF"))
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.END
+            setPadding(0, dp(14), 0, 0)
+            setOnClickListener {
+                dismissOverlay()
+                val launch = Intent(this@OpenLexSelectionService, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra("open_word", entry.word)
+                }
+                startActivity(launch)
+            }
+        }
+
+        card.addView(headerRow)
+        card.addView(subRow)
+        card.addView(defView)
+        card.addView(footerBtn)
+
+        val cardParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        )
+        rootBackdrop.addView(card, cardParams)
+
+        val wmParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+
+        try {
+            wm.addView(rootBackdrop, wmParams)
+            overlayView = rootBackdrop
+        } catch (_: Exception) {
+            overlayView = null
+        }
+    }
+
+    private fun dismissOverlay() {
+        overlayView?.let { v ->
+            try {
+                val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                wm.removeView(v)
+            } catch (_: Exception) {}
+        }
+        overlayView = null
     }
 
     override fun onInterrupt() {
         pendingRunnable?.let { handler.removeCallbacks(it) }
+        dismissOverlay()
+    }
+
+    override fun onDestroy() {
+        dismissOverlay()
+        tts?.shutdown()
+        super.onDestroy()
     }
 }
