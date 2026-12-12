@@ -39,6 +39,8 @@ class OpenLexSelectionService : AccessibilityService() {
         try {
             val clip = clipboardManager?.primaryClip ?: return@OnPrimaryClipChangedListener
             if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+            val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("flutter.peek_enabled", false)) return@OnPrimaryClipChangedListener
             val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return@OnPrimaryClipChangedListener
             triggerWordLookup(text, delayMs = 150L)
         } catch (_: Exception) {}
@@ -55,16 +57,25 @@ class OpenLexSelectionService : AccessibilityService() {
         clipboardManager?.addPrimaryClipChangedListener(clipListener)
     }
 
+    private fun isAppAllowedForPeek(pkg: String): Boolean {
+        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("flutter.peek_enabled", false)) return false
+        val raw = prefs.getString("flutter.peek_allowed_apps", "") ?: ""
+        if (raw.isBlank()) return false
+        val allowed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        return allowed.contains(pkg)
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || pkg == "com.android.systemui") return
+        if (!isAppAllowedForPeek(pkg)) return
 
-        val rawSelection = extractSelectionFromAllWindows(event)
-        if (rawSelection != null) {
-            dismissToolbarPill()
-            triggerWordLookup(rawSelection, delayMs = 350L)
-        }
+        val rawSelection = extractSelectionFromAllWindows(event) ?: return
+        dismissToolbarPill()
+        triggerWordLookup(rawSelection, delayMs = 350L)
     }
 
     private fun triggerWordLookup(rawText: String, delayMs: Long) {
@@ -115,11 +126,8 @@ class OpenLexSelectionService : AccessibilityService() {
         val t = node.text?.toString()
         val sStart = node.textSelectionStart
         val sEnd = node.textSelectionEnd
-        if (!t.isNullOrEmpty() && sStart >= 0 && sEnd > sStart && sEnd <= t.length) {
+        if (!node.isEditable && !t.isNullOrEmpty() && sStart >= 0 && sEnd > sStart && sEnd <= t.length) {
             return t.substring(sStart, sEnd)
-        }
-        if (!t.isNullOrEmpty() && node.isSelected && t.length in 3..48) {
-            return t
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue

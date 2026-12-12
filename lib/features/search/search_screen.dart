@@ -620,6 +620,104 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  Future<void> _showPeekSettingsSheet() async {
+    final prefs = await SharedPreferences.getInstance();
+    bool peekEnabled = prefs.getBool("peek_enabled") ?? false;
+    final rawAllowed = prefs.getString("peek_allowed_apps") ?? "";
+    final Set<String> allowed = rawAllowed.split(",").map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    List> apps = [];
+    try {
+      const ch = MethodChannel("openlex/process_text");
+      final res = await ch.invokeMethod<List<dynamic>>("getInstalledApps");
+      if (res != null) {
+        apps = res.map((e) => Map<String, String>.from(e as Map)).toList();
+      }
+    } catch (_) {}
+    String filter = "";
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final filtered = apps.where((a) => (a["name"] ?? "").toLowerCase().contains(filter.toLowerCase())).toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.78,
+            maxChildSize: 0.92,
+            builder: (_, ctrl) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Instant Word Peek & Allowed Apps", style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text("Note: Banking/UPI apps like BHIM require Android Accessibility to be OFF. Highlighting a word and tapping Define works even with Accessibility OFF.", style: TextStyle(color: Colors.amberAccent, fontSize: 12)),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text("Enable Instant Peek", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    subtitle: const Text("Only triggers in checked apps below", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    value: peekEnabled,
+                    onChanged: (v) async {
+                      await prefs.setBool("peek_enabled", v);
+                      setModal(() => peekEnabled = v);
+                    },
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.accessibility_new, size: 18),
+                      label: const Text("Open Android Accessibility Settings"),
+                      onPressed: () async {
+                        const ch = MethodChannel("openlex/process_text");
+                        await ch.invokeMethod("openAccessibilitySettings");
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(hintText: "Filter installed apps...", hintStyle: TextStyle(color: Colors.white54), prefixIcon: Icon(Icons.search, color: Colors.white54), isDense: true),
+                    onChanged: (q) => setModal(() => filter = q),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: ctrl,
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final app = filtered[i];
+                        final pkg = app["pkg"] ?? "";
+                        final checked = allowed.contains(pkg);
+                        return CheckboxListTile(
+                          dense: true,
+                          title: Text(app["name"] ?? pkg, style: const TextStyle(color: Colors.white)),
+                          subtitle: Text(pkg, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                          value: checked,
+                          onChanged: (val) async {
+                            if (val == true) {
+                              allowed.add(pkg);
+                            } else {
+                              allowed.remove(pkg);
+                            }
+                            await prefs.setString("peek_allowed_apps", allowed.join(","));
+                            setModal(() {});
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _showLexiconPacksSheet() {
     showModalBottomSheet(
       context: context,
@@ -758,6 +856,12 @@ class _SearchScreenState extends State<SearchScreen> {
               tooltip: "Lexicon Packs (Thesaurus & Scholar)",
               icon: Icon(Icons.library_books_outlined, color: currentAccent),
               onPressed: _showLexiconPacksSheet,
+            ),
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Peek & Allowed Apps Settings",
+              icon: Icon(Icons.auto_awesome_outlined, color: currentAccent),
+              onPressed: _showPeekSettingsSheet,
             ),
           IconButton(
             tooltip: "Theme: ${_themeMode.toUpperCase()} (tap to switch)",

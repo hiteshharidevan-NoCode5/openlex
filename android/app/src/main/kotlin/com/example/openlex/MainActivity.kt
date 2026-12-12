@@ -21,6 +21,19 @@ class MainActivity : FlutterActivity() {
                     result.success(w)
                 }
                 "isPeekMode" -> result.success(false)
+                "getInstalledApps" -> {
+                    val pm = packageManager
+                    val intent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
+                    val list = pm.queryIntentActivities(intent, 0)
+                        .mapNotNull { ri ->
+                            val pkg = ri.activityInfo?.packageName ?: return@mapNotNull null
+                            if (pkg == packageName) return@mapNotNull null
+                            mapOf("name" to ri.loadLabel(pm).toString(), "pkg" to pkg)
+                        }
+                        .distinctBy { it["pkg"] }
+                        .sortedBy { it["name"]?.lowercase() }
+                    result.success(list)
+                }
                 "openAccessibilitySettings" -> {
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
