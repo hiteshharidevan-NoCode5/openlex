@@ -388,6 +388,8 @@ class DatabaseHelper {
     }
   }
 
+  static String _fixArticle(String t) => t.replaceAllMapped(RegExp(r"\b([Aa])\s+([aeiouAEIOU][a-zA-Z]*)"), (m) => RegExp(r"^(uni|use|eu|one$)", caseSensitive: false).hasMatch(m[2]!) ? "${m[1]} ${m[2]}" : "${m[1] == "A" ? "An" : "an"} ${m[2]}");
+
   Future<WordEntry?> getWordDetails(int wordId, {bool isAdvanced = false}) async {
     final db = await _getDatabase(isAdvanced: isAdvanced);
     final wordRows = await db.query(
@@ -409,8 +411,8 @@ class DatabaseHelper {
       final hasSimple = row.containsKey("simple_definition");
       return SenseItem(
         partOfSpeech: row['part_of_speech'] as String,
-        definition: row['definition'] as String,
-        simpleDefinition: hasSimple ? row['simple_definition'] as String? : null,
+        definition: _fixArticle(row['definition'] as String),
+        simpleDefinition: hasSimple ? row['simple_definition'] != null ? _fixArticle(row['simple_definition'] as String) : null,
         example: row['example'] as String?,
       );
     }).toList();

@@ -176,8 +176,8 @@ class OpenLexSelectionService : AccessibilityService() {
                         word = c.getString(0),
                         ipa = c.getString(1),
                         pos = c.getString(2),
-                        plainDef = c.getString(3),
-                        scholarDef = c.getString(4)
+                        plainDef = fixArticle(c.getString(3)),
+                        scholarDef = fixArticle(c.getString(4))
                     )
                 }
             }
@@ -187,6 +187,8 @@ class OpenLexSelectionService : AccessibilityService() {
         }
         return null
     }
+
+    private fun fixArticle(t: String) = Regex("\\b([Aa])\\s+([aeiouAEIOU][a-zA-Z]*)").replace(t) { m -> if (Regex("^(uni|use|eu|one$)", RegexOption.IGNORE_CASE).containsMatchIn(m.groupValues[2])) m.value else "${if (m.groupValues[1] == "A") "An" else "an"} ${m.groupValues[2]}" }
 
     private fun dp(v: Int): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics
