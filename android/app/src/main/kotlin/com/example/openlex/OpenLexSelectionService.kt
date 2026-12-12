@@ -114,6 +114,9 @@ class OpenLexSelectionService : AccessibilityService() {
         if (!t.isNullOrEmpty() && sStart >= 0 && sEnd > sStart && sEnd <= t.length) {
             return t.substring(sStart, sEnd)
         }
+        if (!t.isNullOrEmpty() && node.isSelected && t.length in 3..48) {
+            return t
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
             val found = findSelectedTextInTree(child, depth + 1)
