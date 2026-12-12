@@ -12,7 +12,8 @@ import '../../core/stt/stt_service.dart';
 import '../../models/word_entry.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final bool isPeekOverlay;
+  const SearchScreen({super.key, this.isPeekOverlay = false});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -57,6 +58,13 @@ class _SearchScreenState extends State<SearchScreen> {
     _processTextChannel.setMethodCallHandler((call) async {
       if (call.method == 'processTextLookup' && call.arguments is String) {
         await _handleExternalLookup(call.arguments as String);
+      } else if (call.method == 'openFullWord' && call.arguments is String) {
+        final w = (call.arguments as String).trim();
+        _searchController.text = w;
+        final res = await DatabaseHelper.instance.searchPrefix(w);
+        if (res.isNotEmpty && mounted) {
+          _selectWord(res.first['id'] as int, isAdvanced: res.first['isAdvanced'] ?? false);
+        }
       }
     });
     try {
@@ -75,6 +83,10 @@ class _SearchScreenState extends State<SearchScreen> {
     final results = await DatabaseHelper.instance.searchPrefix(clean);
     if (!mounted) return;
     if (results.isEmpty) {
+      if (widget.isPeekOverlay) {
+        await _processTextChannel.invokeMethod('closePeek');
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No OpenLex entry found for "$clean"'), duration: const Duration(seconds: 2)),
       );
@@ -721,6 +733,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.isPeekOverlay) {
+      return const Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SizedBox.expand(),
+      );
+    }
     final primaryBg = _isWireframe ? const Color(0xFF000000) : const Color(0xFF0F172A);
     final cardBg = _isWireframe ? const Color(0xFF0A0A0A) : const Color(0xFF1E293B);
     final accentAmber = currentAccent;
@@ -914,35 +932,104 @@ class _SearchScreenState extends State<SearchScreen> {
     final defText = sense == null ? "" : (_isPlainMode ? (sense.simpleDefinition ?? sense.definition) : sense.definition);
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xF00F172A),
+      barrierColor: Colors.black38,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text("Tap-to-Peek: ${details.word}", style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              IconButton(icon: const Icon(Icons.close, color: Colors.white70), onPressed: () => Navigator.pop(ctx)),
-            ]),
-            if (sense != null) Text(sense.partOfSpeech.toUpperCase(), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Text(defText, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35)),
-            const SizedBox(height: 12),
-            Align(alignment: Alignment.centerRight, child: TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                if (_selectedWord != null) _wordHistory.add(_selectedWord!);
-                _searchController.text = details.word;
-                _selectWord(details.id, isAdvanced: isAdv);
-              },
-              child: Text("View Full Entry →", style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
-            )),
-          ],
-        ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final currentText = sense == null
+              ? ""
+              : (_isPlainMode ? (sense.simpleDefinition ?? sense.definition) : sense.definition);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        details.word,
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.volume_up_rounded, color: accent),
+                      onPressed: () => TtsService.instance.speak(details.word),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    if (sense != null)
+                      Text(
+                        sense.partOfSpeech.toUpperCase(),
+                        style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                    const Spacer(),
+                    ChoiceChip(
+                      label: const Text("Plain English", style: TextStyle(fontSize: 11)),
+                      selected: _isPlainMode,
+                      onSelected: (v) {
+                        setState(() => _isPlainMode = true);
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text("Scholar", style: TextStyle(fontSize: 11)),
+                      selected: !_isPlainMode,
+                      onSelected: (v) {
+                        setState(() => _isPlainMode = false);
+                        setSheetState(() {});
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(currentText.isEmpty ? defText : currentText, style: const TextStyle(color: Colors.white, fontSize: 16, height: 1.4)),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (widget.isPeekOverlay)
+                      TextButton.icon(
+                        onPressed: () => _processTextChannel.invokeMethod('openAccessibilitySettings'),
+                        icon: Icon(Icons.auto_awesome, size: 16, color: accent),
+                        label: Text("Instant Highlight Settings", style: TextStyle(color: accent, fontSize: 12)),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    TextButton(
+                      onPressed: () {
+                        if (widget.isPeekOverlay) {
+                          _processTextChannel.invokeMethod('openFullEntry', details.word);
+                          return;
+                        }
+                        Navigator.pop(ctx);
+                        if (_selectedWord != null) _wordHistory.add(_selectedWord!);
+                        _searchController.text = details.word;
+                        _selectWord(details.id, isAdvanced: isAdv);
+                      },
+                      child: Text("View Full Entry →", style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
-    );
+    ).whenComplete(() {
+      if (widget.isPeekOverlay && mounted) {
+        _processTextChannel.invokeMethod('closePeek');
+      }
+    });
   }
 
   Widget _buildWordBreakdown(String word, Color accent) {

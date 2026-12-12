@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'features/search/search_screen.dart';
 
@@ -8,11 +10,20 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   fontScaleNotifier.value = prefs.getDouble('pref_font_scale') ?? 1.0;
-  runApp(const OpenLexApp());
+
+  bool isPeek = false;
+  if (!kIsWeb) {
+    try {
+      isPeek = await const MethodChannel('openlex/process_text').invokeMethod<bool>('isPeekMode') ?? false;
+    } catch (_) {}
+  }
+
+  runApp(OpenLexApp(isPeekOverlay: isPeek));
 }
 
 class OpenLexApp extends StatelessWidget {
-  const OpenLexApp({super.key});
+  final bool isPeekOverlay;
+  const OpenLexApp({super.key, this.isPeekOverlay = false});
 
   @override
   Widget build(BuildContext context) {
@@ -31,10 +42,10 @@ class OpenLexApp extends StatelessWidget {
           },
           theme: ThemeData(
             brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF0F172A),
+            scaffoldBackgroundColor: isPeekOverlay ? Colors.transparent : const Color(0xFF0F172A),
             useMaterial3: true,
           ),
-          home: const SearchScreen(),
+          home: SearchScreen(isPeekOverlay: isPeekOverlay),
         );
       },
     );
