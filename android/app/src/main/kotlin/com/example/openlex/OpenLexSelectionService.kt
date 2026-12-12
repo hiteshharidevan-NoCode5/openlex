@@ -30,6 +30,7 @@ class OpenLexSelectionService : AccessibilityService() {
     private var lastTriggeredWord: String? = null
     private var lastTriggerTime: Long = 0L
     private var overlayView: View? = null
+    private var toolbarPillView: View? = null
     private var tts: TextToSpeech? = null
     private var isPlainMode: Boolean = true
     private var clipboardManager: ClipboardManager? = null
@@ -59,8 +60,13 @@ class OpenLexSelectionService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || pkg == "com.android.systemui") return
 
-        val rawSelection = extractSelectionFromAllWindows(event) ?: return
-        triggerWordLookup(rawSelection, delayMs = 350L)
+        val rawSelection = extractSelectionFromAllWindows(event)
+        if (rawSelection != null) {
+            dismissToolbarPill()
+            triggerWordLookup(rawSelection, delayMs = 350L)
+        } else {
+            checkFloatingSelectionToolbar()
+        }
     }
 
     private fun triggerWordLookup(rawText: String, delayMs: Long) {
@@ -338,6 +344,80 @@ class OpenLexSelectionService : AccessibilityService() {
         }
     }
 
+    private fun findCopyNodeInWindows(): AccessibilityNodeInfo? {
+        try {
+            for (win in windows) {
+                val root = win.root ?: continue
+                if (root.packageName?.toString() == packageName) continue
+                val copyNodes = root.findAccessibilityNodeInfosByText("Copy")
+                val shareNodes = root.findAccessibilityNodeInfosByText("Share")
+                if (!copyNodes.isNullOrEmpty() && !shareNodes.isNullOrEmpty()) {
+                    return copyNodes.firstOrNull { it.isClickable } ?: copyNodes.firstOrNull()
+                }
+            }
+        } catch (_: Exception) {}
+        return null
+    }
+
+    private fun checkFloatingSelectionToolbar() {
+        val copyNode = findCopyNodeInWindows()
+        if (copyNode != null && overlayView == null) {
+            showToolbarPill()
+        } else if (copyNode == null) {
+            dismissToolbarPill()
+        }
+    }
+
+    private fun showToolbarPill() {
+        if (toolbarPillView != null) return
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val bg = GradientDrawable().apply {
+            setColor(Color.parseColor("#0F172A"))
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(1), Color.parseColor("#38BDF8"))
+        }
+        val pill = TextView(this).apply {
+            text = "📖 Define"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            background = bg
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setOnClickListener {
+                val copyBtn = findCopyNodeInWindows()
+                dismissToolbarPill()
+                copyBtn?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                handler.postDelayed({
+                    val clip = clipboardManager?.primaryClip
+                    val txt = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this@OpenLexSelectionService)?.toString() else null
+                    if (!txt.isNullOrBlank()) triggerWordLookup(txt, delayMs = 50L)
+                }, 180L)
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.END
+            x = dp(20)
+            y = dp(96)
+        }
+        try {
+            wm.addView(pill, params)
+            toolbarPillView = pill
+        } catch (_: Exception) {}
+    }
+
+    private fun dismissToolbarPill() {
+        toolbarPillView?.let { v ->
+            try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
+        }
+        toolbarPillView = null
+    }
+
     private fun dismissOverlay() {
         overlayView?.let { v ->
             try {
@@ -346,6 +426,7 @@ class OpenLexSelectionService : AccessibilityService() {
             } catch (_: Exception) {}
         }
         overlayView = null
+        dismissToolbarPill()
     }
 
     override fun onInterrupt() {
