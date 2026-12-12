@@ -27,7 +27,7 @@
         <activity
             android:name=".PeekActivity"
             android:exported="true"
-            android:label="Define (OpenLex)"
+            android:label="Define"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:launchMode="singleTask"

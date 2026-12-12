@@ -64,8 +64,6 @@ class OpenLexSelectionService : AccessibilityService() {
         if (rawSelection != null) {
             dismissToolbarPill()
             triggerWordLookup(rawSelection, delayMs = 350L)
-        } else {
-            checkFloatingSelectionToolbar()
         }
     }
 
