@@ -624,8 +624,8 @@ class _SearchScreenState extends State<SearchScreen> {
     final prefs = await SharedPreferences.getInstance();
     bool peekEnabled = prefs.getBool("peek_enabled") ?? false;
     final rawAllowed = prefs.getString("peek_allowed_apps") ?? "";
-    final allowed = rawAllowed.split(",").map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
-    var apps = <Map<String, String>>[];
+    final Set<String> allowed = rawAllowed.split(",").map((e) => e.trim()).where((e) => e.isNotEmpty).toSet();
+    var apps = [];
     try {
       const ch = MethodChannel("openlex/process_text");
       final res = await ch.invokeMethod<List<dynamic>>("getInstalledApps");
@@ -633,153 +633,362 @@ class _SearchScreenState extends State<SearchScreen> {
         apps = res.map((e) => Map<String, String>.from(e as Map)).toList();
       }
     } catch (_) {}
+    String filter = "";
     if (!mounted) return;
-
-    Future<void> openAllowedAppsPicker(StateSetter parentSetState) async {
-      String filter = "";
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (navCtx) => StatefulBuilder(
-            builder: (navCtx, setPicker) {
-              final sorted = List<Map<String, String>>.from(apps)
-                ..sort((a, b) {
-                  final ac = allowed.contains(a["pkg"] ?? "") ? 0 : 1;
-                  final bc = allowed.contains(b["pkg"] ?? "") ? 0 : 1;
-                  if (ac != bc) return ac.compareTo(bc);
-                  return (a["name"] ?? "").toLowerCase().compareTo((b["name"] ?? "").toLowerCase());
-                });
-              final filtered = sorted.where((a) {
-                final q = filter.toLowerCase();
-                return (a["name"] ?? "").toLowerCase().contains(q) || (a["pkg"] ?? "").toLowerCase().contains(q);
-              }).toList();
-
-              return Scaffold(
-                backgroundColor: const Color(0xFF0F172A),
-                appBar: AppBar(
-                  backgroundColor: const Color(0xFF0F172A),
-                  foregroundColor: Colors.white,
-                  title: Text("Allowed apps (${allowed.length})"),
-                  actions: [
-                    if (allowed.isNotEmpty)
-                      TextButton(
-                        onPressed: () async {
-                          allowed.clear();
-                          await prefs.setString("peek_allowed_apps", "");
-                          setPicker(() {});
-                          parentSetState(() {});
-                        },
-                        child: const Text("Clear all", style: TextStyle(color: Color(0xFF2DD4BF))),
-                      ),
-                  ],
-                ),
-                body: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      child: TextField(
-                        style: const TextStyle(color: Colors.white),
-                        decoration: InputDecoration(
-                          hintText: "Search installed apps...",
-                          hintStyle: const TextStyle(color: Colors.white54),
-                          prefixIcon: const Icon(Icons.search, color: Colors.white54),
-                          filled: true,
-                          fillColor: const Color(0xFF1E293B),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                        ),
-                        onChanged: (q) => setPicker(() => filter = q),
-                      ),
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final filtered = apps.where((a) => (a["name"] ?? "").toLowerCase().contains(filter.toLowerCase())).toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.78,
+            maxChildSize: 0.92,
+            builder: (_, ctrl) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("Instant Word Peek & Allowed Apps", style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text("Note: Banking/UPI apps like BHIM require Android Accessibility to be OFF. Highlighting a word and tapping Define works even with Accessibility OFF.", style: TextStyle(color: Colors.amberAccent, fontSize: 12)),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text("Enable Instant Peek", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    subtitle: const Text("Only triggers in checked apps below", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    value: peekEnabled,
+                    onChanged: (v) async {
+                      await prefs.setBool("peek_enabled", v);
+                      setModal(() => peekEnabled = v);
+                    },
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.accessibility_new, size: 18),
+                      label: const Text("Open Android Accessibility Settings"),
+                      onPressed: () async {
+                        const ch = MethodChannel("openlex/process_text");
+                        await ch.invokeMethod("openAccessibilitySettings");
+                      },
                     ),
-                    Expanded(
-                      child: ListView.builder(
-                        itemCount: filtered.length,
-                        itemBuilder: (_, i) {
-                          final app = filtered[i];
-                          final pkg = app["pkg"] ?? "";
-                          final checked = allowed.contains(pkg);
-                          return CheckboxListTile(
-                            activeColor: const Color(0xFF2DD4BF),
-                            checkColor: const Color(0xFF0F172A),
-                            title: Text(app["name"] ?? pkg, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
-                            subtitle: Text(pkg, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                            value: checked,
-                            onChanged: (val) async {
-                              if (val == true) {
-                                allowed.add(pkg);
-                              } else {
-                                allowed.remove(pkg);
-                              }
-                              await prefs.setString("peek_allowed_apps", allowed.join(","));
-                              setPicker(() {});
-                              parentSetState(() {});
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(hintText: "Filter installed apps...", hintStyle: TextStyle(color: Colors.white54), prefixIcon: Icon(Icons.search, color: Colors.white54), isDense: true),
+                    onChanged: (q) => setModal(() => filter = q),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      controller: ctrl,
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) {
+                        final app = filtered[i];
+                        final pkg = app["pkg"] ?? "";
+                        final checked = allowed.contains(pkg);
+                        return CheckboxListTile(
+                          dense: true,
+                          title: Text(app["name"] ?? pkg, style: const TextStyle(color: Colors.white)),
+                          subtitle: Text(pkg, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                          value: checked,
+                          onChanged: (val) async {
+                            if (val == true) {
+                              allowed.add(pkg);
+                            } else {
+                              allowed.remove(pkg);
+                            }
+                            await prefs.setString("peek_allowed_apps", allowed.join(","));
+                            setModal(() {});
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showLexiconPacksSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        double? thesaurusProgress;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.library_books_outlined, color: currentAccent),
+                  const SizedBox(width: 10),
+                  const Text("Lexicon Packs", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                ]),
+                const SizedBox(height: 6),
+                const Text("Optional offline add-ons. Toggle or remove anytime.", style: TextStyle(fontSize: 13, color: Colors.white60)),
+                const SizedBox(height: 16),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isThesaurusDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Synonyms & Antonyms", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("WordNet Thesaurus (~3 MB offline)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (thesaurusProgress != null)
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(value: thesaurusProgress, strokeWidth: 2.5, color: currentAccent))
+                        else if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteThesaurusDatabase();
+                              setSheetState(() {});
+                              if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
                             },
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () async {
+                              setSheetState(() => thesaurusProgress = 0.05);
+                              try {
+                                await for (final prog in DatabaseHelper.instance.downloadThesaurusDatabase()) {
+                                  setSheetState(() => thesaurusProgress = prog);
+                                }
+                                setSheetState(() => thesaurusProgress = null);
+                                if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                              } catch (e) {
+                                setSheetState(() => thesaurusProgress = null);
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Download failed: $e")));
+                              }
+                            },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isAdvancedDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Scholar Lexicon (+700k)", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("Literary, medical & rare words (~70 MB)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteAdvancedDatabase();
+                              setState(() => _isAdvanced = false);
+                              setSheetState(() {});
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () { Navigator.pop(ctx); _setMode(true); },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isPeekOverlay) {
+      return const Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SizedBox.expand(),
+      );
+    }
+    final primaryBg = _isWireframe ? const Color(0xFF000000) : const Color(0xFF0F172A);
+    final cardBg = _isWireframe ? const Color(0xFF0A0A0A) : const Color(0xFF1E293B);
+    final accentAmber = currentAccent;
+
+    return Scaffold(
+      backgroundColor: primaryBg,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          "OpenLex",
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white),
+        ),
+        actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Lexicon Packs (Thesaurus & Scholar)",
+              icon: Icon(Icons.library_books_outlined, color: currentAccent),
+              onPressed: _showLexiconPacksSheet,
+            ),
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Peek & Allowed Apps Settings",
+              icon: Icon(Icons.auto_awesome_outlined, color: currentAccent),
+              onPressed: _showPeekSettingsSheet,
+            ),
+          IconButton(
+            tooltip: "Theme: ${_themeMode.toUpperCase()} (tap to switch)",
+            icon: Icon(
+              Icons.palette_outlined,
+              color: currentAccent,
+            ),
+            onPressed: _showAppearanceSheet,
+          ),
+          IconButton(
+            tooltip: _isIncognito ? "Incognito Active (No History)" : "History Enabled",
+            icon: Icon(
+              _isIncognito ? Icons.visibility_off : Icons.history,
+              color: _isIncognito ? accentAmber : Colors.white70,
+            ),
+            onPressed: () {
+              setState(() => _isIncognito = !_isIncognito);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(_isIncognito ? "Incognito Active: Zero Data Logged" : "Search History Enabled"),
+                  duration: const Duration(seconds: 1),
                 ),
               );
             },
           ),
-        ),
-      );
-    }
-
-    await showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF0F172A),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        ],
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text("Instant Word Peek", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              const Text(
-                "Note: Banking/UPI apps like BHIM require Android Accessibility to be OFF. Highlighting a word and tapping Define or Share -> Define in OpenLex works even with Accessibility OFF.",
-                style: TextStyle(color: Colors.amberAccent, fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeColor: const Color(0xFF2DD4BF),
-                title: const Text("Use Instant Peek", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                subtitle: Text("Allowed apps: ${allowed.length}", style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                value: peekEnabled,
-                onChanged: (v) async {
-                  await prefs.setBool("peek_enabled", v);
-                  setModal(() => peekEnabled = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF0F172A),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              TextField(
+                focusNode: _searchFocusNode,
+                controller: _searchController,
+                style: const TextStyle(color: Colors.white),
+                onChanged: _onSearchChanged,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (value) async {
+              final query = value.trim().toLowerCase();
+              if (query.isEmpty) return;
+              FocusScope.of(context).unfocus();
+              List<Map<String, dynamic>> candidates = _suggestions;
+              if (candidates.isEmpty) {
+                candidates = await DatabaseHelper.instance.searchPrefix(
+                  query,
+                  
+                );
+              }
+              if (candidates.isNotEmpty) {
+                final match = candidates.firstWhere(
+                  (item) => (item['word'] as String).toLowerCase() == query,
+                  orElse: () => candidates.first,
+                );
+                _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
+              }
+            },
+                decoration: InputDecoration(
+                  hintText: "Search words, definitions...",
+                  hintStyle: const TextStyle(color: Colors.white54),
+                  prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _isListening ? Icons.mic_off : Icons.mic,
+                      color: _isListening ? Colors.redAccent : accentAmber,
+                    ),
+                    onPressed: _toggleVoiceSearch,
+                  ),
+                  filled: true,
+                  fillColor: cardBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
+                      width: _isWireframe ? 1.5 : 0.0,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
+                      width: _isWireframe ? 1.5 : 0.0,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: currentAccent,
+                      width: 1.5,
+                    ),
+                  ),
                 ),
-                icon: const Icon(Icons.apps),
-                label: Text("Manage allowed apps (${allowed.length})", style: const TextStyle(fontWeight: FontWeight.bold)),
-                onPressed: () => openAllowedAppsPicker(setModal),
               ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white24),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                ),
-                icon: const Icon(Icons.accessibility_new, size: 18),
-                label: const Text("Open Android Accessibility Settings"),
-                onPressed: () async {
-                  const ch = MethodChannel("openlex/process_text");
-                  await ch.invokeMethod("openAccessibilitySettings");
-                },
+              const SizedBox(height: 12),
+              Expanded(
+                child: _suggestions.isNotEmpty
+                    ? ListView.builder(
+                        itemCount: _suggestions.length,
+                        itemBuilder: (context, index) {
+                          final item = _suggestions[index];
+                          final isSelected = index == _selectedIndex;
+                          return Card(
+                            color: isSelected ? const Color(0xFF334155) : cardBg,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: isSelected ? accentAmber : (_isWireframe ? const Color(0xFF334155) : Colors.transparent),
+                                width: 1.5,
+                              ),
+                            ),
+                            margin: const EdgeInsets.symmetric(vertical: 4),
+                            child: ListTile(
+                              title: Text(
+                                item['word'],
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: item['ipa'] != null
+                                  ? Text(item['ipa'], style: TextStyle(color: accentAmber))
+                                  : null,
+                              onTap: () => _selectWord(item['id']),
+                            ),
+                          );
+                        },
+                      )
+                    : _selectedWord != null
+                        ? _buildWordDetailCard(_selectedWord!, accentAmber, cardBg)
+                        : _buildIdleView(currentAccent, cardBg),
               ),
             ],
           ),
