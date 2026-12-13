@@ -38,8 +38,12 @@ class PeekActivity : Activity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val raw = when (intent?.action) {
-            Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
+        val raw = when {
+            intent?.getBooleanExtra("from_clipboard", false) == true -> {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
+            }
+            intent?.action == Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
             "colordict.intent.action.SEARCH",
             "com.socialnmobile.colordict.intent.action.SEARCH",
