@@ -146,16 +146,17 @@ class OpenLexSelectionService : AccessibilityService() {
     )
 
     private fun lookupInLocalDbs(cleanWord: String): QuickEntry? {
-        val dbNames = listOf("core_advanced_v1.db", "scholar_dict.db")
         val baseDirs = listOf(
             File(applicationInfo.dataDir, "databases"),
             File(applicationInfo.dataDir, "app_flutter"),
             filesDir
         )
-        for (name in dbNames) {
-            for (dir in baseDirs) {
+        for (dir in baseDirs) {
+            val names = dir.list() ?: continue
+            for (name in names) {
+                if (!name.endsWith(".db") || name.endsWith("-journal") || name.endsWith("-wal")) continue
                 val f = File(dir, name)
-                if (f.exists() && f.length() > 0) {
+                if (f.isFile && f.length() > 0) {
                     querySingleDb(f, cleanWord)?.let { return it }
                 }
             }

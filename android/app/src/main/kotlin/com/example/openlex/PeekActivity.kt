@@ -55,9 +55,17 @@ class PeekActivity : Activity() {
     data class PeekSense(val pos: String, val plain: String, val scholar: String)
     data class PeekResult(val word: String, val ipa: String, val senses: List<PeekSense>)
 
+    private fun findAllDbFiles() = listOf(
+        File(applicationInfo.dataDir, "databases"),
+        File(applicationInfo.dataDir, "app_flutter"),
+        filesDir
+    ).filter { it.exists() && it.isDirectory }
+        .flatMap { it.listFiles()?.toList() ?: emptyList() }
+        .filter { it.isFile && it.name.endsWith(".db") && !it.name.endsWith("-journal") && !it.name.endsWith("-wal") }
+        .distinctBy { it.canonicalPath }
+
     private fun queryLocalDatabases(wordLower: String): PeekResult? {
-        val dbDir = File(filesDir.parentFile, "app_flutter")
-        val dbFiles = listOf(File(dbDir, "core_advanced_v1.db"), File(dbDir, "scholar_dict.db")).filter { it.exists() }
+        val dbFiles = findAllDbFiles()
         var ipa = ""
         val senses = mutableListOf<PeekSense>()
         val seen = mutableSetOf<String>()
