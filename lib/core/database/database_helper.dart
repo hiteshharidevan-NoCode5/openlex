@@ -407,15 +407,25 @@ class DatabaseHelper {
       whereArgs: [wordId],
     );
 
-    List<SenseItem> senses = defRows.map((row) {
+    final seenNorm = <String>{};
+    final rawSenses = <SenseItem>[];
+    for (final row in defRows) {
       final hasSimple = row.containsKey("simple_definition");
-      return SenseItem(
+      final defText = _fixArticle(row['definition'] as String);
+      final simpText = (hasSimple && row['simple_definition'] != null) ? _fixArticle(row['simple_definition'] as String) : null;
+      final norm = (simpText ?? defText).toLowerCase().replaceAll(RegExp(r"[^a-z0-9 ]"), "").trim();
+      if (norm.isEmpty || seenNorm.contains(norm)) continue;
+      seenNorm.add(norm);
+      rawSenses.add(SenseItem(
         partOfSpeech: row['part_of_speech'] as String,
-        definition: _fixArticle(row['definition'] as String),
-        simpleDefinition: (hasSimple && row['simple_definition'] != null) ? _fixArticle(row['simple_definition'] as String) : null,
+        definition: defText,
+        simpleDefinition: simpText,
         example: row['example'] as String?,
-      );
-    }).toList();
+      ));
+    }
+    final triviaRe = RegExp(r"\b(thoroughbred|racehorse|triple crown|battle of|operation |river in|town in|city in|genus of)\b", caseSensitive: false);
+    final nonTrivia = rawSenses.where((item) => !triviaRe.hasMatch(item.definition) && !triviaRe.hasMatch(item.simpleDefinition ?? "")).toList();
+    final List<SenseItem> senses = nonTrivia.isNotEmpty ? nonTrivia : rawSenses;
 
     final wordText = wordRows.first['word'] as String;
     final thesaurus = await getThesaurusForWord(wordText);

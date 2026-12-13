@@ -29,7 +29,6 @@
             android:exported="true"
             android:label="Define"
             android:excludeFromRecents="true"
-            android:noHistory="true"
             android:launchMode="singleTask"
             android:taskAffinity="com.example.openlex.peek"
             android:theme="@style/PeekTranslucentTheme"
