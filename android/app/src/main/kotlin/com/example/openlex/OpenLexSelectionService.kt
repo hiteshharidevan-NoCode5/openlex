@@ -68,14 +68,21 @@ class OpenLexSelectionService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || pkg == "com.android.systemui") return
-        if (!isAppAllowedForPeek(pkg)) return
-
-        val rawSelection = extractSelectionFromAllWindows(event) ?: return
-        dismissToolbarPill()
-        triggerWordLookup(rawSelection, delayMs = 350L)
+        if (!isAppAllowedForPeek(pkg)) {
+            dismissToolbarPill()
+            return
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED) {
+            val rawSelection = extractSelectionFromAllWindows(event)
+            if (rawSelection != null) {
+                dismissToolbarPill()
+                triggerWordLookup(rawSelection, delayMs = 350L)
+                return
+            }
+        }
+        handler.postDelayed({ checkFloatingSelectionToolbar() }, 180L)
     }
 
     private fun triggerWordLookup(rawText: String, delayMs: Long) {
@@ -357,8 +364,7 @@ class OpenLexSelectionService : AccessibilityService() {
                 val root = win.root ?: continue
                 if (root.packageName?.toString() == packageName) continue
                 val copyNodes = root.findAccessibilityNodeInfosByText("Copy")
-                val shareNodes = root.findAccessibilityNodeInfosByText("Share")
-                if (!copyNodes.isNullOrEmpty() && !shareNodes.isNullOrEmpty()) {
+                if (!copyNodes.isNullOrEmpty()) {
                     return copyNodes.firstOrNull { it.isClickable } ?: copyNodes.firstOrNull()
                 }
             }
