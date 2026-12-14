@@ -365,7 +365,14 @@ class OpenLexSelectionService : AccessibilityService() {
                 if (root.packageName?.toString() == packageName) continue
                 val copyNodes = root.findAccessibilityNodeInfosByText("Copy")
                 if (!copyNodes.isNullOrEmpty()) {
-                    return copyNodes.firstOrNull { it.isClickable } ?: copyNodes.firstOrNull()
+                    for (node in copyNodes) {
+                        var cur: AccessibilityNodeInfo? = node
+                        while (cur != null) {
+                            if (cur.isClickable) return cur
+                            cur = cur.parent
+                        }
+                    }
+                    return copyNodes.firstOrNull()
                 }
             }
         } catch (_: Exception) {}
@@ -401,10 +408,12 @@ class OpenLexSelectionService : AccessibilityService() {
                 dismissToolbarPill()
                 copyBtn?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 handler.postDelayed({
-                    val clip = clipboardManager?.primaryClip
-                    val txt = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this@OpenLexSelectionService)?.toString() else null
-                    if (!txt.isNullOrBlank()) triggerWordLookup(txt, delayMs = 50L)
-                }, 180L)
+                    val launch = Intent(this@OpenLexSelectionService, PeekActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        putExtra("from_clipboard", true)
+                    }
+                    startActivity(launch)
+                }, 220L)
             }
         }
         val params = WindowManager.LayoutParams(
