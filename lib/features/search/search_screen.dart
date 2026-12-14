@@ -739,7 +739,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const Text("Instant Word Peek", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 6),
               const Text(
-                "Note: Banking/UPI apps like BJIM require Android Accessibility to be OFF. Highlighting a word and tapping Define or Share -> Define in OpenLex works even with Accessibility OFF.",
+                "Note: Banking/UPI apps like BHIM require Android Accessibility to be OFF. Highlighting a word and tapping Define or Share -> Define in OpenLex works even with Accessibility OFF.",
                 style: TextStyle(color: Colors.amberAccent, fontSize: 12),
               ),
               const SizedBox(height: 8),
