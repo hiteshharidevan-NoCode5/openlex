@@ -788,6 +788,118 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+
+  void _showLexiconPacksSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF1E293B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        double? thesaurusProgress;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.library_books_outlined, color: currentAccent),
+                  const SizedBox(width: 10),
+                  const Text("Lexicon Packs", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                ]),
+                const SizedBox(height: 6),
+                const Text("Optional offline add-ons. Toggle or remove anytime.", style: TextStyle(fontSize: 13, color: Colors.white60)),
+                const SizedBox(height: 16),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isThesaurusDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Synonyms & Antonyms", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("WordNet Thesaurus (~3 MB offline)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (thesaurusProgress != null)
+                          SizedBox(width: 24, height: 24, child: CircularProgressIndicator(value: thesaurusProgress, strokeWidth: 2.5, color: currentAccent))
+                        else if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteThesaurusDatabase();
+                              setSheetState(() {});
+                              if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () async {
+                              setSheetState(() => thesaurusProgress = 0.05);
+                              try {
+                                await for (final prog in DatabaseHelper.instance.downloadThesaurusDatabase()) {
+                                  setSheetState(() => thesaurusProgress = prog);
+                                }
+                                setSheetState(() => thesaurusProgress = null);
+                                if (_selectedWord != null) _selectWord(_selectedWord!.id, isAdvanced: _isAdvanced);
+                              } catch (e) {
+                                setSheetState(() => thesaurusProgress = null);
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Download failed: $e")));
+                              }
+                            },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                FutureBuilder<bool>(
+                  future: DatabaseHelper.instance.isAdvancedDownloaded(),
+                  builder: (context, snap) {
+                    final installed = snap.data ?? false;
+                    return Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: const Color(0xFF0F172A), borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text("Scholar Lexicon (+700k)", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 15)),
+                          SizedBox(height: 2),
+                          Text("Literary, medical & rare words (~70 MB)", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ])),
+                        if (installed)
+                          TextButton.icon(
+                            onPressed: () async {
+                              await DatabaseHelper.instance.deleteAdvancedDatabase();
+                              setState(() => _isAdvanced = false);
+                              setSheetState(() {});
+                            },
+                            icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                            label: const Text("Remove", style: TextStyle(color: Colors.redAccent)),
+                          )
+                        else
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                            onPressed: () { Navigator.pop(ctx); _setMode(true); },
+                            child: const Text("Install", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                          ),
+                      ]),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.isPeekOverlay) {
