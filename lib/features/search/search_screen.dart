@@ -300,19 +300,12 @@ class _SearchScreenState extends State<SearchScreen> {
               style: const TextStyle(color: Colors.white70),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(needsUpdate ? "Later" : "Cancel", style: const TextStyle(color: Colors.white54)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(
-                  needsUpdate ? "Update Now" : "Download (70 MB)",
-                  style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
+          IconButton(
+            tooltip: "Settings & About",
+            icon: Icon(Icons.settings_outlined, color: currentAccent),
+            onPressed: _showUnifiedSettingsSheet,
+          ),
+        ],
           ),
         );
 
@@ -789,6 +782,8 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
 
+  void _showUnifiedSettingsSheet() { showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: const Color(0xFF0F172A), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))), builder: (ctx) => StatefulBuilder(builder: (ctx, setS) => SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Icon(Icons.settings_outlined, color: Color(0xFFC0C7D1)), SizedBox(width: 8), Text("Settings", style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white))]), const Divider(color: Colors.white24, height: 24), ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.palette_outlined, color: Color(0xFF2DD4BF)), title: const Text("Appearance & Theme", style: TextStyle(color: Colors.white)), subtitle: Text("Current: ${_themeMode.toUpperCase()}", style: const TextStyle(color: Colors.white60, fontSize: 12)), onTap: () { Navigator.pop(ctx); _showAppearanceSheet(); }), ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.library_books_outlined, color: Color(0xFF2DD4BF)), title: const Text("Lexicon Packs", style: TextStyle(color: Colors.white)), subtitle: const Text("Thesaurus & Scholar dictionaries", style: TextStyle(color: Colors.white60, fontSize: 12)), onTap: () { Navigator.pop(ctx); _showLexiconPacksSheet(); }), if (!kIsWeb) ListTile(contentPadding: EdgeInsets.zero, leading: const Icon(Icons.auto_awesome_outlined, color: Color(0xFF2DD4BF)), title: const Text("Instant Word Peek & Allowed Apps", style: TextStyle(color: Colors.white)), subtitle: const Text("Manage cross-app popup settings", style: TextStyle(color: Colors.white60, fontSize: 12)), onTap: () { Navigator.pop(ctx); _showPeekSettingsSheet(); }), SwitchListTile(contentPadding: EdgeInsets.zero, secondary: Icon(_isIncognito ? Icons.visibility_off : Icons.history, color: _isIncognito ? Colors.amberAccent : Colors.white70), title: const Text("Incognito Mode", style: TextStyle(color: Colors.white)), subtitle: const Text("When off, search history stays locally on your device", style: TextStyle(color: Colors.white60, fontSize: 12)), value: _isIncognito, activeColor: const Color(0xFF2DD4BF), onChanged: (v) { setState(() => _isIncognito = v); setS(() {}); }), const Divider(color: Colors.white24, height: 24), const Text("About OpenLex", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFFC0C7D1))), const SizedBox(height: 6), const Text("OpenLex is an open-source, offline dictionary. Your search history stays locally on your phone with zero cloud tracking.", style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4)), const SizedBox(height: 12), OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF2DD4BF)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: const Icon(Icons.bug_report_outlined, color: Color(0xFF2DD4BF), size: 18), label: const Text("Suggestions & Issues (GitHub)"), onPressed: () { Clipboard.setData(const ClipboardData(text: "https://github.com/hiteshharidevan-NoCode5/openlex/issues")); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied GitHub Issues link to clipboard"), duration: Duration(seconds: 2))); Navigator.pop(ctx); })]))))); }
+
   void _showLexiconPacksSheet() {
     showModalBottomSheet(
       context: context,
@@ -919,7 +914,7 @@ class _SearchScreenState extends State<SearchScreen> {
         elevation: 0,
         title: const Text(
           "OpenLex",
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white),
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Color(0xFFC0C7D1)),
         ),
         actions: [
           if (!kIsWeb)
@@ -1272,46 +1267,17 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                 ),
-              Row(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.word,
-                          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
-                        if (entry.ipa != null && entry.ipa!.isNotEmpty)
-                          Text(
-                            entry.ipa!,
-                            style: TextStyle(fontSize: 16, color: accent, fontStyle: FontStyle.italic),
-                          ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: "Copy word & meaning",
-                    icon: Icon(Icons.copy_rounded, color: accent, size: 22),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: _formatEntryText(entry)));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1)),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    tooltip: "Share word & meaning",
-                    icon: Icon(Icons.share_rounded, color: accent, size: 22),
-                    onPressed: () => Share.share(_formatEntryText(entry)),
-                  ),
-                  IconButton(
-                    tooltip: "Pronounce",
-                    iconSize: 30,
-                    icon: Icon(Icons.volume_up_rounded, color: accent),
-                    onPressed: () => TtsService.instance.speak(entry.word),
-                  ),
+                  Text(entry.word, softWrap: true, style: TextStyle(fontSize: entry.word.split(" ").fold<int>(0,(m,w)=>w.length>m?w.length:m)>13?22.0:(entry.word.split(" ").fold<int>(0,(m,w)=>w.length>m?w.length:m)>10?25.0:28.0), fontWeight: FontWeight.bold, color: Colors.white, height: 1.2)),
+                  if (entry.ipa != null && entry.ipa!.isNotEmpty) ...[const SizedBox(height: 4), Text(entry.ipa!, style: TextStyle(fontSize: 15, color: accent, fontStyle: FontStyle.italic))],
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.copy_rounded, color: accent, size: 17), label: const Text("Copy", style: TextStyle(fontSize: 13)), onPressed: () { Clipboard.setData(ClipboardData(text: _formatEntryText(entry))); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1))); }),
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
+                  ]),
                 ],
               ),
               const Divider(color: Colors.white24, height: 24),
