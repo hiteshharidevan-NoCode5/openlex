@@ -151,20 +151,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _loadWotd({int o = 0}) async { final e = await DatabaseHelper.instance.getWordOfTheDay(offset: o); if (mounted) setState(() { _wotdOff = o; _wotd = e; }); }
 
-  Future<void> _toggleTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      if (_themeMode == 'amber') {
-        _themeMode = 'teal';
-      } else if (_themeMode == 'teal') {
-        _themeMode = 'wireframe';
-      } else {
-        _themeMode = 'amber';
-      }
-    });
-    await prefs.setString('pref_theme_mode', _themeMode);
-  }
-
   @override
   void initState() {
     super.initState();
