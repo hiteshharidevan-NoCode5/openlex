@@ -108,7 +108,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _lookupTappedWord(String rawWord) async {
     final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z'-]"), '').toLowerCase();
-    if (clean.length < 3) return;
+    if (clean.isEmpty) return;
     final results = await DatabaseHelper.instance.searchPrefix(clean);
     if (!mounted) return;
     if (results.isEmpty) {
