@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/tts/tts_service.dart';
@@ -1234,6 +1236,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.copy_rounded, color: accent, size: 17), label: const Text("Copy", style: TextStyle(fontSize: 13)), onPressed: () { Clipboard.setData(ClipboardData(text: _formatEntryText(entry))); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1))); }),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () => _showPhotoPopup(entry.word, accent)),
                   ]),
                 ],
               ),
@@ -1370,4 +1373,30 @@ class _SearchScreenState extends State<SearchScreen> {
       Text(_isAdvanced ? "Scholar mode: literary & advanced lexicons." : "Offline, fast & zero tracking.", style: const TextStyle(color: Colors.white38, fontSize: 13)),
     ]);
   }
+
+  Future<void> _showPhotoPopup(String word, Color accent) async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF121826),
+        title: Text(word, style: const TextStyle(color: Colors.white)),
+        content: FutureBuilder<http.Response>(
+          future: http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(word.trim())}")).timeout(const Duration(seconds: 8)),
+          builder: (c, snap) {
+            if (snap.connectionState == ConnectionState.waiting) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+            if (snap.hasError || !snap.hasData || snap.data!.statusCode != 200) return const Text("No photo available (or offline).", style: TextStyle(color: Colors.white70));
+            final d = jsonDecode(snap.data!.body) as Map<String, dynamic>;
+            final img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+            final txt = d["extract"] as String?;
+            return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (img != null) ...[ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)), const SizedBox(height: 8)],
+              if (txt != null && txt.isNotEmpty) Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            ]));
+          },
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text("Close", style: TextStyle(color: accent)))],
+      ),
+    );
+  }
+
 }
