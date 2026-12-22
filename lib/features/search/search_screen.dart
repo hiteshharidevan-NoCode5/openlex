@@ -121,10 +121,14 @@ class _SearchScreenState extends State<SearchScreen> {
       );
       return;
     }
-    final match = results.firstWhere(
-      (item) => (item['word'] ?? '').toString().toLowerCase() == clean,
-      orElse: () => results.first,
-    );
+    final exact = results.where((item) => (item['word'] ?? '').toString().toLowerCase() == clean).toList();
+    if (exact.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No exact entry found for "$clean"'), duration: const Duration(seconds: 1)),
+      );
+      return;
+    }
+    final match = exact.first;
     final details = await DatabaseHelper.instance.getWordDetails(match['id'] as int, isAdvanced: match['isAdvanced'] ?? false);
     if (!mounted || details == null) return;
     _showPeekSheet(details, match['isAdvanced'] ?? false);
