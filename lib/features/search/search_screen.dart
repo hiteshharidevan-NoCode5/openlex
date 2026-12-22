@@ -1026,7 +1026,7 @@ class _SearchScreenState extends State<SearchScreen> {
     for (final m in tokens) {
       final tok = m.group(0)!;
       final lower = tok.toLowerCase();
-      final isHard = RegExp(r"^[a-zA-Z]{7,}$").hasMatch(tok) && !_commonLongWords.contains(lower);
+      final isHard = RegExp(r"^[a-zA-Z]{1,}$").hasMatch(tok) && !_commonLongWords.contains(lower);
       if (isHard) {
         spans.add(
           TextSpan(
