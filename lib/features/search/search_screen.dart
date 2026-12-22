@@ -1238,21 +1238,19 @@ class _SearchScreenState extends State<SearchScreen> {
                 ],
               ),
               const Divider(color: Colors.white24, height: 24),
-              Row(children: [
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 ChoiceChip(
                   label: const Text("Plain English", style: TextStyle(fontSize: 12)),
                   selected: _isPlainMode,
                   selectedColor: accent.withOpacity(0.25),
                   onSelected: (_) => setState(() => _isPlainMode = true),
                 ),
-                const SizedBox(width: 8),
                 ChoiceChip(
                   label: const Text("Scholar", style: TextStyle(fontSize: 12)),
                   selected: !_isPlainMode,
                   selectedColor: accent.withOpacity(0.25),
                   onSelected: (_) => setState(() => _isPlainMode = false),
                 ),
-                const Spacer(),
                 FilterChip(
                   label: const Text("Roots", style: TextStyle(fontSize: 11)),
                   selected: _showWordRoots,
