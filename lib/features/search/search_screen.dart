@@ -296,12 +296,16 @@ class _SearchScreenState extends State<SearchScreen> {
               style: const TextStyle(color: Colors.white70),
             ),
             actions: [
-          IconButton(
-            tooltip: "Settings & About",
-            icon: Icon(Icons.settings_outlined, color: currentAccent),
-            onPressed: _showUnifiedSettingsSheet,
-          ),
-        ],
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(needsUpdate ? "Later" : "Cancel", style: const TextStyle(color: Colors.white54)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: currentAccent),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(needsUpdate ? "Update" : "Download", style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+              ),
+            ],
           ),
         );
 
