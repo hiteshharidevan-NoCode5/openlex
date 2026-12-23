@@ -50,8 +50,7 @@ class _SearchScreenState extends State<SearchScreen> {
       grouped.putIfAbsent(pos, () => []).add(s);
     }
     for (final posEntry in grouped.entries) {
-      buf.writeln('
-[${posEntry.key}]');
+      buf.writeln('\n[${posEntry.key}]');
       for (final s in posEntry.value) {
         buf.writeln(s.definition);
         if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
