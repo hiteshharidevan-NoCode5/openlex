@@ -44,9 +44,19 @@ class _SearchScreenState extends State<SearchScreen> {
     final buf = StringBuffer(entry.word);
     if (entry.ipa != null && entry.ipa!.isNotEmpty) buf.write(' (${entry.ipa})');
     buf.writeln();
+    final grouped = <String, List<dynamic>>{};
     for (final s in entry.senses) {
-      buf.writeln('[${s.partOfSpeech.toUpperCase()}] ${s.definition}');
-      if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
+      final pos = s.partOfSpeech.toUpperCase();
+      grouped.putIfAbsent(pos, () => []).add(s);
+    }
+    for (final posEntry in grouped.entries) {
+      buf.writeln('
+[${posEntry.key}]');
+      for (final s in posEntry.value) {
+        buf.writeln(s.definition);
+        if (s.example != null && s.example!.isNotEmpty) buf.writeln('“${s.example}”');
+        buf.writeln();
+      }
     }
     if (entry.synonyms.isNotEmpty) buf.writeln('\nSynonyms: ${entry.synonyms.join(', ')}');
     if (entry.antonyms.isNotEmpty) buf.writeln('Antonyms: ${entry.antonyms.join(', ')}');
@@ -111,7 +121,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _lookupTappedWord(String rawWord) async {
-    final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z'-]"), '').toLowerCase();
+    final clean = rawWord.replaceAll(RegExp(r"[^a-zA-Z\s'-]"), '').replaceAll(RegExp(r"\s+"), ' ').trim().toLowerCase();
     if (clean.isEmpty) return;
     final results = await DatabaseHelper.instance.searchPrefix(clean);
     if (!mounted) return;
