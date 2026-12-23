@@ -1409,7 +1409,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return (overlap / maxLen) < 0.80;
   }
 
-  Future> _fetchPhotoOrFallback(String word) async {
+  Future<Map<String, String?>> _fetchPhotoOrFallback(String word) async {
     final encoded = Uri.encodeComponent(word.trim());
     String? img;
     String? txt;
@@ -1469,7 +1469,7 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF121826),
         title: Text(word, style: const TextStyle(color: Colors.white)),
-        content: FutureBuilder>(
+        content: FutureBuilder<Map<String, String?>>(
           future: _fetchPhotoOrFallback(word),
           builder: (c, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
