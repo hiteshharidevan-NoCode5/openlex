@@ -1287,7 +1287,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ...entry.senses.asMap().entries.map((e) {
                 final idx = e.key;
                 final sense = e.value;
-                final hasPlain = sense.simpleDefinition != null && sense.simpleDefinition!.isNotEmpty;
+                final hasPlain = _isDistinctPlain(sense.simpleDefinition, sense.definition);
                 final primaryText = (_isPlainMode && hasPlain) ? sense.simpleDefinition! : sense.definition;
                 final showAlt = _isPlainMode && hasPlain && _expandedScholarSenses.contains(idx);
                 return Padding(
@@ -1396,24 +1396,112 @@ class _SearchScreenState extends State<SearchScreen> {
     ]);
   }
 
+  bool _isDistinctPlain(String? plain, String scholar) {
+    if (plain == null || plain.trim().isEmpty) return false;
+    final pClean = plain.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s]"), "");
+    final sClean = scholar.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9\s]"), "");
+    if (pClean.isEmpty || pClean == sClean) return false;
+    final pw = pClean.split(RegExp(r"\s+")).where((w) => w.isNotEmpty).toSet();
+    final sw = sClean.split(RegExp(r"\s+")).where((w) => w.isNotEmpty).toSet();
+    if (pw.isEmpty || sw.isEmpty) return true;
+    final overlap = pw.intersection(sw).length;
+    final maxLen = pw.length > sw.length ? pw.length : sw.length;
+    return (overlap / maxLen) < 0.80;
+  }
+
+  Future> _fetchPhotoOrFallback(String word) async {
+    final encoded = Uri.encodeComponent(word.trim());
+    String? img;
+    String? txt;
+    String? sourceLabel;
+
+    try {
+      final wikiRes = await http
+          .get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/$encoded"))
+          .timeout(const Duration(seconds: 8));
+      if (wikiRes.statusCode == 200) {
+        final d = jsonDecode(wikiRes.body) as Map<String, dynamic>;
+        final type = (d["type"] as String?) ?? "";
+        final extract = (d["extract"] as String?)?.trim() ?? "";
+        img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+        final isDisambig = type == "disambiguation" || extract.toLowerCase().contains("may refer to:");
+        if (img != null || (extract.isNotEmpty && !isDisambig)) {
+          txt = isDisambig ? null : (extract.isNotEmpty ? extract : null);
+          sourceLabel = "Wikipedia";
+        }
+      }
+    } catch (_) {}
+
+    if (img == null && (txt == null || txt.isEmpty)) {
+      try {
+        final wiktRes = await http
+            .get(Uri.parse("https://en.wiktionary.org/api/rest_v1/page/definition/$encoded"))
+            .timeout(const Duration(seconds: 8));
+        if (wiktRes.statusCode == 200) {
+          final d = jsonDecode(wiktRes.body) as Map<String, dynamic>;
+          final enList = (d["en"] as List<dynamic>?) ?? [];
+          String? best;
+          for (final pos in enList) {
+            final defs = (pos["definitions"] as List<dynamic>?) ?? [];
+            for (final item in defs) {
+              final raw = (item["definition"] as String?) ?? "";
+              final clean = raw.replaceAll(RegExp(r"<[^>]*>"), "").trim();
+              if (clean.isEmpty) continue;
+              if (best == null || clean.length < best.length) {
+                best = clean;
+              }
+            }
+          }
+          if (best != null && best.isNotEmpty) {
+            txt = best;
+            sourceLabel = "Wiktionary (simple note)";
+          }
+        }
+      } catch (_) {}
+    }
+
+    return {"img": img, "txt": txt, "label": sourceLabel};
+  }
+
   Future<void> _showPhotoPopup(String word, Color accent) async {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF121826),
         title: Text(word, style: const TextStyle(color: Colors.white)),
-        content: FutureBuilder<http.Response>(
-          future: http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(word.trim())}")).timeout(const Duration(seconds: 8)),
+        content: FutureBuilder>(
+          future: _fetchPhotoOrFallback(word),
           builder: (c, snap) {
-            if (snap.connectionState == ConnectionState.waiting) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
-            if (snap.hasError || !snap.hasData || snap.data!.statusCode != 200) return const Text("No photo available (or offline).", style: TextStyle(color: Colors.white70));
-            final d = jsonDecode(snap.data!.body) as Map<String, dynamic>;
-            final img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
-            final txt = d["extract"] as String?;
-            return SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (img != null) ...[ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)), const SizedBox(height: 8)],
-              if (txt != null && txt.isNotEmpty) Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-            ]));
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
+            }
+            if (snap.hasError || !snap.hasData) {
+              return const Text("No photo or extra note available (or offline).", style: TextStyle(color: Colors.white70));
+            }
+            final img = snap.data!["img"];
+            final txt = snap.data!["txt"];
+            final label = snap.data!["label"];
+            if (img == null && (txt == null || txt.isEmpty)) {
+              return const Text("No photo or extra note available (or offline).", style: TextStyle(color: Colors.white70));
+            }
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (img != null) ...[
+                    ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)),
+                    const SizedBox(height: 8),
+                  ],
+                  if (label != null && img == null) ...[
+                    Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                  ],
+                  if (txt != null && txt.isNotEmpty)
+                    Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                ],
+              ),
+            );
           },
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text("Close", style: TextStyle(color: accent)))],
