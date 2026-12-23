@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart';
 import '../../main.dart';
 import 'package:flutter/gestures.dart';
 import 'package:share_plus/share_plus.dart';
@@ -27,7 +29,38 @@ class _SearchScreenState extends State<SearchScreen> {
   late final FocusNode _searchFocusNode;
   int _selectedIndex = -1;
   List<Map<String, dynamic>> _suggestions = [];
+  final GlobalKey _cardCaptureKey = GlobalKey();
   WordEntry? _selectedWord;
+
+  Future<void> _captureAndShareCard(String word) async {
+    try {
+      await Future.delayed(const Duration(milliseconds: 60));
+      final boundary = _cardCaptureKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Could not capture card"), duration: Duration(seconds: 1)),
+          );
+        }
+        return;
+      }
+      final image = await boundary.toImage(pixelRatio: 2.5);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final pngBytes = byteData.buffer.asUint8List();
+      final safeName = word.trim().toLowerCase().replaceAll(RegExp(r"[^a-z0-9]+"), "_");
+      await Share.shareXFiles(
+        [XFile.fromData(pngBytes, name: "${safeName}_openlex.png", mimeType: "image/png")],
+        text: "OpenLex — $word",
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Capture failed: $e"), duration: const Duration(seconds: 2)),
+        );
+      }
+    }
+  }
   final List<WordEntry> _wordHistory = [];
 
   static const Set<String> _commonLongWords = {
@@ -919,7 +952,28 @@ class _SearchScreenState extends State<SearchScreen> {
     final cardBg = _isWireframe ? const Color(0xFF0A0A0A) : const Color(0xFF1E293B);
     final accentAmber = currentAccent;
 
-    return Scaffold(
+    final canPopApp = _selectedWord == null && _wordHistory.isEmpty && _searchController.text.trim().isEmpty;
+    return PopScope(
+      canPop: canPopApp,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_wordHistory.isNotEmpty) {
+          final prev = _wordHistory.removeLast();
+          setState(() {
+            _selectedWord = prev;
+            _searchController.text = prev.word;
+            _suggestions = [];
+          });
+        } else {
+          FocusScope.of(context).unfocus();
+          setState(() {
+            _selectedWord = null;
+            _searchController.clear();
+            _suggestions = [];
+          });
+        }
+      },
+      child: Scaffold(
       backgroundColor: primaryBg,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -949,7 +1003,15 @@ class _SearchScreenState extends State<SearchScreen> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (value) async {
               final query = value.trim().toLowerCase();
-              if (query.isEmpty) return;
+              if (query.isEmpty) {
+                FocusScope.of(context).unfocus();
+                setState(() {
+                  _selectedWord = null;
+                  _wordHistory.clear();
+                  _suggestions = [];
+                });
+                return;
+              }
               FocusScope.of(context).unfocus();
               List<Map<String, dynamic>> candidates = _suggestions;
               if (candidates.isEmpty) {
@@ -1034,7 +1096,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         },
                       )
                     : _selectedWord != null
-                        ? _buildWordDetailCard(_selectedWord!, accentAmber, cardBg)
+                        ? RepaintBoundary(key: _cardCaptureKey, child: _buildWordDetailCard(_selectedWord!, accentAmber, cardBg))
                         : _buildIdleView(currentAccent, cardBg),
               ),
             ],
@@ -1259,6 +1321,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () => _showPhotoPopup(entry.word, accent)),
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.crop_free_rounded, color: accent, size: 17), label: const Text("Capture", style: TextStyle(fontSize: 13)), onPressed: () => _captureAndShareCard(entry.word)),
                   ]),
                 ],
               ),
