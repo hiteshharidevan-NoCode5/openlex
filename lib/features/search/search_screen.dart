@@ -1096,7 +1096,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         },
                       )
                     : _selectedWord != null
-                        ? RepaintBoundary(key: _cardCaptureKey, child: _buildWordDetailCard(_selectedWord!, accentAmber, cardBg))
+                        ? _buildWordDetailCard(_selectedWord!, accentAmber, cardBg)
                         : _buildIdleView(currentAccent, cardBg),
               ),
             ],
@@ -1286,8 +1286,15 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Padding(
         padding: const EdgeInsets.all(20.0),
         child: SelectionArea(
-          child: ListView(
-            children: [
+          child: SingleChildScrollView(
+            child: RepaintBoundary(
+              key: _cardCaptureKey,
+              child: Container(
+                color: cardBg,
+                padding: const EdgeInsets.all(4.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               if (_wordHistory.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10.0),
@@ -1429,7 +1436,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   )).toList(),
                 ),
               ],
-            ],
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
