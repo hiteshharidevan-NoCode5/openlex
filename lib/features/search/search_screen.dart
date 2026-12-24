@@ -44,7 +44,7 @@ class _SearchScreenState extends State<SearchScreen> {
         }
         return;
       }
-      final image = await boundary.toImage(pixelRatio: 2.5);
+      final image = await boundary.toImage(pixelRatio: 3.5);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return;
       final pngBytes = byteData.buffer.asUint8List();
@@ -1291,7 +1291,7 @@ class _SearchScreenState extends State<SearchScreen> {
               key: _cardCaptureKey,
               child: Container(
                 color: cardBg,
-                padding: const EdgeInsets.all(4.0),
+                padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
