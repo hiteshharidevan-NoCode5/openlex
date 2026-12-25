@@ -59,7 +59,7 @@ class MainActivity : FlutterActivity() {
                                 .sortedBy { (it["name"] ?: "").lowercase() }
                             result.success(apps)
                         } catch (e: Exception) {
-                            result.success(emptyList>())
+                            result.success(ArrayList>())
                         }
                     }
                     else -> result.notImplemented()
