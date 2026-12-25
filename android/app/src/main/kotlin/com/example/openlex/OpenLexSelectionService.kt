@@ -46,7 +46,10 @@ class OpenLexSelectionService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
+    private var defineOnCopyHelper: DefineOnCopyHelper? = null
+
     override fun onServiceConnected() {
+        defineOnCopyHelper = DefineOnCopyHelper(this).also { it.start() }
         super.onServiceConnected()
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
@@ -67,6 +70,7 @@ class OpenLexSelectionService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        defineOnCopyHelper?.setCurrentPackage(event?.packageName?.toString())
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || pkg == "com.android.systemui") return
@@ -457,6 +461,8 @@ class OpenLexSelectionService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        defineOnCopyHelper?.stop()
+        defineOnCopyHelper = null
         try {
             clipboardManager?.removePrimaryClipChangedListener(clipListener)
         } catch (_: Exception) {}
