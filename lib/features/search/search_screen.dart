@@ -813,7 +813,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 icon: const Icon(Icons.accessibility_new, size: 18),
                 label: const Text("Open Android Accessibility Settings"),
                 onPressed: () async {
-                  const ch = MethodChannel("openlex/process_text");
+                  const ch = MethodChannel("com.example.openlex/accessibility");
                   await ch.invokeMethod("openAccessibilitySettings");
                 },
               ),
