@@ -984,6 +984,15 @@ class _SearchScreenState extends State<SearchScreen> {
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Color(0xFFC0C7D1)),
         ),
         actions: [
+          if (!kIsWeb)
+            IconButton(
+              tooltip: "Accessibility Settings",
+              icon: Icon(Icons.accessibility_new, color: currentAccent),
+              onPressed: () async {
+                const ch = MethodChannel("com.example.openlex/accessibility");
+                await ch.invokeMethod("openAccessibilitySettings");
+              },
+            ),
           IconButton(
             tooltip: "Settings",
             icon: Icon(Icons.settings_outlined, color: currentAccent),
