@@ -62,7 +62,7 @@
         </activity>
 
         <service
-            android:name=".OpenLexSelectionService"
+            android:name=".OpenLexAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true"
             android:label="OpenLex Instant Word Peek">
