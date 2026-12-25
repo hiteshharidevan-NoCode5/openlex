@@ -73,7 +73,7 @@ private fun hasDefinitionInDb(word: String): Boolean {
         )
         // Adjust table/column names if your OpenLex SQLite schema differs
         val cursor = db.rawQuery(
-            "SELECT 1 FROM entries WHERE lower(word) = ? LIMIT 1",
+            "SELECT 1 FROM words WHERE lower(word) = ? LIMIT 1",
             arrayOf(word)
         )
 cursor.use { it.moveToFirst() }
@@ -86,9 +86,12 @@ cursor.use { it.moveToFirst() }
 
 private fun findDictionaryDb(): File? {
     val candidates = listOf(
-        File(context.filesDir, "openlex.db"),
-        File(context.getDatabasePath("openlex.db").absolutePath),
-        File(context.filesDir, "app_flutter/openlex.db")
+        File(context.filesDir, "core_advanced_v1.db"),
+        File(context.getDatabasePath("core_advanced_v1.db").absolutePath),
+        File(context.filesDir, "app_flutter/core_advanced_v1.db"),
+        File(context.filesDir, "scholar_dict.db"),
+        File(context.getDatabasePath("scholar_dict.db").absolutePath),
+        File(context.filesDir, "app_flutter/scholar_dict.db")
     )
     return candidates.firstOrNull { it.exists() && it.length() > 0L }
 }
