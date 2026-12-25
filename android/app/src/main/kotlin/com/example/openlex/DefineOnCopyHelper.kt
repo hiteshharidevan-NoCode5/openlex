@@ -19,7 +19,13 @@ private val allowedPackages = setOf(
 private val clipboard =
     context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-private var lastHandledWord
+private var lastHandledWord: String? = null
+private var lastHandledAt: Long = 0L
+private var currentPackage: String? = null
+
+fun setCurrentPackage(pkg: String?) {
+    currentPackage = pkg
+}
 
 private val listener = ClipboardManager.OnPrimaryClipChangedListener {
     val clip = clipboard.primaryClip ?: return@OnPrimaryClipChangedListener

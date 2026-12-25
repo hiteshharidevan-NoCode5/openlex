@@ -49,7 +49,7 @@ class OpenLexSelectionService : AccessibilityService() {
     private var defineOnCopyHelper: DefineOnCopyHelper? = null
 
     override fun onServiceConnected() {
-        defineOnCopyHelper = DefineOnCopyHelper(this).also { it.start() }
+        defineOnCopyHelper = DefineOnCopyHelper(this) { word -> triggerWordLookup(word, delayMs = 150L) }.also { it.start() }
         super.onServiceConnected()
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
