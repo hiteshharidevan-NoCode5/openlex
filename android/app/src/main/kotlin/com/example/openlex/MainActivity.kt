@@ -74,7 +74,7 @@ class MainActivity : FlutterActivity() {
         val w = extractWord(intent)
         if (!w.isNullOrBlank()) {
             pendingWord = w
-            processTextChannel?.invokeMethod("onNewWord", w)
+            processTextChannel?.invokeMethod("openFullWord", w)
         }
     }
 
