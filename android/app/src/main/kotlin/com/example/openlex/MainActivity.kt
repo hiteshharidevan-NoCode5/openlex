@@ -42,7 +42,7 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "isPeekMode" -> result.success(false)
-                    "getInitialWord", "getProcessText", "getPendingWord" -> {
+                    "getInitialLookupWord", "getInitialWord", "getProcessText", "getPendingWord" -> {
                         val w = pendingWord
                         pendingWord = null
                         result.success(w)
