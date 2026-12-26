@@ -3,6 +3,9 @@ package com.example.openlex
 import android.accessibilityservice.AccessibilityService
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.content.IntentFilter
+import android.content.BroadcastReceiver
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Color
@@ -46,11 +49,34 @@ class OpenLexSelectionService : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
+    
+    private val upiPackages = setOf(
+        "com.google.android.apps.nbu.paisa.user",
+        "com.phonepe.app",
+        "net.one97.paytm",
+        "in.org.npci.upiapp"
+    )
+
+    private val pauseReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == OpenLexAccessibilityService.ACTION_PAUSE_ACCESSIBILITY) {
+                disableSelf()
+            }
+        }
+    }
+
     private var defineOnCopyHelper: DefineOnCopyHelper? = null
 
     override fun onServiceConnected() {
         defineOnCopyHelper = DefineOnCopyHelper(this) { word -> triggerWordLookup(word, delayMs = 150L) }.also { it.start() }
         super.onServiceConnected()
+        val pauseFilter = IntentFilter(OpenLexAccessibilityService.ACTION_PAUSE_ACCESSIBILITY)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(pauseReceiver, pauseFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(pauseReceiver, pauseFilter)
+        }
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.US
@@ -73,6 +99,10 @@ class OpenLexSelectionService : AccessibilityService() {
         defineOnCopyHelper?.setCurrentPackage(event?.packageName?.toString())
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
+        if (pkg in upiPackages) {
+            disableSelf()
+            return
+        }
         if (pkg == packageName || pkg == "com.android.systemui") return
         if (!isAppAllowedForPeek(pkg)) {
             dismissToolbarPill()
@@ -468,6 +498,7 @@ class OpenLexSelectionService : AccessibilityService() {
         } catch (_: Exception) {}
         dismissOverlay()
         tts?.shutdown()
+        try { unregisterReceiver(pauseReceiver) } catch (_: IllegalArgumentException) {}
         super.onDestroy()
     }
 }
