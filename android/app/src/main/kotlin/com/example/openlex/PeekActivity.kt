@@ -48,6 +48,8 @@ class PeekActivity : Activity() {
             "com.socialnmobile.colordict.intent.action.SEARCH",
             "goldendict.intent.action.SEARCH",
             "com.lingvo.action.SEARCH",
+            "android.intent.action.DEFINE",
+            "android.intent.action.SEARCH",
             "aard2.lookup" -> intent.getStringExtra("EXTRA_QUERY")
                 ?: intent.getStringExtra("query")
                 ?: intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -248,7 +250,7 @@ class PeekActivity : Activity() {
         footer.addView(modeBtn)
         footer.addView(pill("Open in OpenLex →", "#2DD4BF", "#0F172A") {
             startActivity(Intent(this, MainActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 putExtra("open_word", word)
             })
             finish()

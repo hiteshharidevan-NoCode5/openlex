@@ -58,6 +58,8 @@
                 <action android:name="goldendict.intent.action.SEARCH" />
                 <action android:name="com.lingvo.action.SEARCH" />
                 <action android:name="aard2.lookup" />
+                <action android:name="android.intent.action.DEFINE" />
+                <action android:name="android.intent.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
