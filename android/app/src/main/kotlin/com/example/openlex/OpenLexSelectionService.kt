@@ -38,12 +38,15 @@ class OpenLexSelectionService : AccessibilityService() {
     private var isPlainMode: Boolean = true
     private var clipboardManager: ClipboardManager? = null
 
+    private var lastForegroundPkg: String? = null
+
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         try {
             val clip = clipboardManager?.primaryClip ?: return@OnPrimaryClipChangedListener
             if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
             val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
             if (!prefs.getBoolean("flutter.peek_enabled", false)) return@OnPrimaryClipChangedListener
+            if (lastForegroundPkg == packageName) return@OnPrimaryClipChangedListener
             val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return@OnPrimaryClipChangedListener
             triggerWordLookup(text, delayMs = 150L)
         } catch (_: Exception) {}
@@ -68,7 +71,7 @@ class OpenLexSelectionService : AccessibilityService() {
     private var defineOnCopyHelper: DefineOnCopyHelper? = null
 
     override fun onServiceConnected() {
-        defineOnCopyHelper = DefineOnCopyHelper(this) { word -> triggerWordLookup(word, delayMs = 150L) }.also { it.start() }
+        defineOnCopyHelper = DefineOnCopyHelper(this) { word -> if (lastForegroundPkg != packageName) triggerWordLookup(word, delayMs = 150L) }.also { it.start() }
         super.onServiceConnected()
         val pauseFilter = IntentFilter(OpenLexAccessibilityService.ACTION_PAUSE_ACCESSIBILITY)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -90,7 +93,7 @@ class OpenLexSelectionService : AccessibilityService() {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("flutter.peek_enabled", false)) return false
         val raw = prefs.getString("flutter.peek_allowed_apps", "") ?: ""
-        if (raw.isBlank()) return false
+        if (raw.isBlank()) return true
         val allowed = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
         return allowed.contains(pkg)
     }
@@ -99,6 +102,7 @@ class OpenLexSelectionService : AccessibilityService() {
         defineOnCopyHelper?.setCurrentPackage(event?.packageName?.toString())
         if (event == null) return
         val pkg = event.packageName?.toString() ?: return
+        if (pkg != "com.android.systemui") lastForegroundPkg = pkg
         if (pkg in upiPackages) {
             disableSelf()
             return
