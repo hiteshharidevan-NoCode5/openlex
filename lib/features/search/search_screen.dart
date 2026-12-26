@@ -115,7 +115,18 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final initialWord = await _processTextChannel.invokeMethod<String>('getInitialLookupWord');
       if (initialWord != null && initialWord.isNotEmpty) {
-        await _handleExternalLookup(initialWord);
+        if (widget.isPeekOverlay) {
+          await _handleExternalLookup(initialWord);
+        } else {
+          final w = initialWord.trim();
+          _searchController.text = w;
+          final res = await DatabaseHelper.instance.searchPrefix(w);
+          if (res.isNotEmpty && mounted) {
+            _selectWord(res.first['id'] as int, isAdvanced: res.first['isAdvanced'] ?? false);
+          } else {
+            await _handleExternalLookup(w);
+          }
+        }
       }
     } catch (e) {
       debugPrint('[OpenLex] Cross-app lookup init skipped: $e');
