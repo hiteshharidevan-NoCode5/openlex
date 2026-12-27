@@ -1549,7 +1549,17 @@ class _SearchScreenState extends State<SearchScreen> {
                   lower.contains("derogatory") ||
                   lower.contains("penis") ||
                   lower.contains("obsolete") ||
-                  lower.contains("archaic")) {
+                  lower.contains("archaic") ||
+                  lower.contains("iso 639") ||
+                  lower.contains("language code") ||
+                  lower.contains("abbreviation of") ||
+                  lower.contains("acronym of") ||
+                  lower.contains("initialism") ||
+                  lower.contains("symbol for") ||
+                  lower.contains("alternative spelling") ||
+                  lower.contains("misspelling") ||
+                  lower.contains("surname") ||
+                  lower.contains("given name")) {
                 continue;
               }
               best = clean;
