@@ -1541,11 +1541,21 @@ class _SearchScreenState extends State<SearchScreen> {
             for (final item in defs) {
               final raw = (item["definition"] as String?) ?? "";
               final clean = raw.replaceAll(RegExp(r"<[^>]*>"), "").trim();
-              if (clean.isEmpty) continue;
-              if (best == null || clean.length < best.length) {
-                best = clean;
+              if (clean.isEmpty || clean.length < 12) continue;
+              final lower = clean.toLowerCase();
+              if (lower.contains("slang") ||
+                  lower.contains("vulgar") ||
+                  lower.contains("offensive") ||
+                  lower.contains("derogatory") ||
+                  lower.contains("penis") ||
+                  lower.contains("obsolete") ||
+                  lower.contains("archaic")) {
+                continue;
               }
+              best = clean;
+              break;
             }
+            if (best != null) break;
           }
           if (best != null && best.isNotEmpty) {
             txt = best;
@@ -1571,13 +1581,13 @@ class _SearchScreenState extends State<SearchScreen> {
               return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
             }
             if (snap.hasError || !snap.hasData) {
-              return const Text("No photo or extra note available (or offline).", style: TextStyle(color: Colors.white70));
+              return Text("No photo available for \"$word\" right now.\n\nTip: Check the synonyms, scientific names, or related terms in the entry behind this popup for quick context, or try again while online.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
             }
             final img = snap.data!["img"];
             final txt = snap.data!["txt"];
             final label = snap.data!["label"];
             if (img == null && (txt == null || txt.isEmpty)) {
-              return const Text("No photo or extra note available (or offline).", style: TextStyle(color: Colors.white70));
+              return Text("No photo available for \"$word\" right now.\n\nTip: Check the synonyms, scientific names, or related terms in the entry behind this popup for quick context, or try again while online.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
             }
             return SingleChildScrollView(
               child: Column(
