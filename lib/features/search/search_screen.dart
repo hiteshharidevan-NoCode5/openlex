@@ -1525,6 +1525,37 @@ class _SearchScreenState extends State<SearchScreen> {
           sourceLabel = "Wikipedia";
         }
       }
+
+      // If Wikipedia returned a disambiguation page or nothing, search for the top real article
+      if (img == null && (txt == null || txt.isEmpty)) {
+        final searchRes = await http
+            .get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encoded&srlimit=3&format=json"))
+            .timeout(const Duration(seconds: 8));
+        if (searchRes.statusCode == 200) {
+          final sd = jsonDecode(searchRes.body) as Map<String, dynamic>;
+          final hits = (sd["query"] as Map<String, dynamic>?)?["search"] as List<dynamic>? ?? [];
+          for (final hit in hits) {
+            final title = (hit["title"] as String?)?.trim() ?? "";
+            if (title.isEmpty || title.toLowerCase().contains("disambiguation")) continue;
+            final tEncoded = Uri.encodeComponent(title);
+            final sRes = await http
+                .get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/$tEncoded"))
+                .timeout(const Duration(seconds: 8));
+            if (sRes.statusCode == 200) {
+              final d2 = jsonDecode(sRes.body) as Map<String, dynamic>;
+              final t2 = (d2["type"] as String?) ?? "";
+              final e2 = (d2["extract"] as String?)?.trim() ?? "";
+              final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+              if (t2 != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
+                img = i2;
+                txt = e2.isNotEmpty ? e2 : null;
+                sourceLabel = "Wikipedia ($title)";
+                break;
+              }
+            }
+          }
+        }
+      }
     } catch (_) {}
 
     if (img == null && (txt == null || txt.isEmpty)) {
