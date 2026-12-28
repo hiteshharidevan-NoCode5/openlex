@@ -1349,7 +1349,11 @@ class _SearchScreenState extends State<SearchScreen> {
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.copy_rounded, color: accent, size: 17), label: const Text("Copy", style: TextStyle(fontSize: 13)), onPressed: () { Clipboard.setData(ClipboardData(text: _formatEntryText(entry))); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1))); }),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () => _showPhotoPopup(entry.word, accent)),
+                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () {
+                      final rawDef = (entry.senses.isNotEmpty ? entry.senses.first.definition : '').replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                      final hint = rawDef.split(RegExp(r'\s+')).where((w) => w.length > 3).take(3).join(' ');
+                      _showPhotoPopup(entry.word, accent, hint: hint);
+                    }),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.crop_free_rounded, color: accent, size: 17), label: const Text("Capture", style: TextStyle(fontSize: 13)), onPressed: () => _captureAndShareCard(entry.word)),
                   ]),
                 ],
@@ -1529,7 +1533,7 @@ class _SearchScreenState extends State<SearchScreen> {
       // If Wikipedia returned a disambiguation page or nothing, search for the top real article
       if (img == null && (txt == null || txt.isEmpty)) {
         final searchRes = await http
-            .get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encoded&srlimit=3&format=json"))
+            .get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encodeComponent(hint.isNotEmpty ? '$word $hint' : word)}&srlimit=3&format=json"))
             .timeout(const Duration(seconds: 8));
         if (searchRes.statusCode == 200) {
           final sd = jsonDecode(searchRes.body) as Map<String, dynamic>;
@@ -1609,14 +1613,14 @@ class _SearchScreenState extends State<SearchScreen> {
     return {"img": img, "txt": txt, "label": sourceLabel};
   }
 
-  Future<void> _showPhotoPopup(String word, Color accent) async {
+  Future<void> _showPhotoPopup(String word, Color accent, {String hint = ''}) async {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF121826),
         title: Text(word, style: const TextStyle(color: Colors.white)),
         content: FutureBuilder<Map<String, String?>>(
-          future: _fetchPhotoOrFallback(word),
+          future: _fetchPhotoOrFallback(word, hint: hint),
           builder: (c, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
               return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
