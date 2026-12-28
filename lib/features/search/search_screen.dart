@@ -1643,7 +1643,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)),
                     const SizedBox(height: 8),
                   ],
-                  if (label != null && img == null) ...[
+                  if (label != null && label.isNotEmpty) ...[
                     Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
                   ],
