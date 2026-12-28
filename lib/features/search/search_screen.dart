@@ -1359,7 +1359,10 @@ class _SearchScreenState extends State<SearchScreen> {
                           },
                           orElse: () => entry.senses.first,
                         );
-                        rawDef = goodSense.definition.replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                        final low = goodSense.definition.toLowerCase();
+                        if (!low.contains('surname') && !low.contains('given name') && !low.contains('plural of')) {
+                          rawDef = goodSense.definition.replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                        }
                       }
                       final hint = rawDef.split(RegExp(r'\s+')).where((w) => w.length > 3).take(3).join(' ');
                       _showPhotoPopup(entry.word, accent, hint: hint);
@@ -1560,6 +1563,10 @@ class _SearchScreenState extends State<SearchScreen> {
               final t2 = (d2["type"] as String?) ?? "";
               final e2 = (d2["extract"] as String?)?.trim() ?? "";
               final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+              final wLow = word.trim().toLowerCase();
+              final wSing = wLow.endsWith('s') && wLow.length > 3 ? wLow.substring(0, wLow.length - 1) : wLow;
+              final tLow = title.toLowerCase();
+              if (!tLow.contains(wLow) && !tLow.contains(wSing)) continue;
               if (t2 != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
                 // Always prefer a hit with a photo; keep a text-only hit only as fallback
                 if (i2 != null) {
