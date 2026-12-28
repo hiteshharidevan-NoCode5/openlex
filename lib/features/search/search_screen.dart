@@ -1350,7 +1350,17 @@ class _SearchScreenState extends State<SearchScreen> {
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
                     OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () {
-                      final rawDef = (entry.senses.isNotEmpty ? entry.senses.first.definition : '').replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                      String rawDef = '';
+                      if (entry.senses.isNotEmpty) {
+                        final goodSense = entry.senses.firstWhere(
+                          (s) {
+                            final d = s.definition.toLowerCase();
+                            return !d.contains('surname') && !d.contains('given name') && !d.contains('plural of');
+                          },
+                          orElse: () => entry.senses.first,
+                        );
+                        rawDef = goodSense.definition.replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                      }
                       final hint = rawDef.split(RegExp(r'\s+')).where((w) => w.length > 3).take(3).join(' ');
                       _showPhotoPopup(entry.word, accent, hint: hint);
                     }),
@@ -1551,10 +1561,16 @@ class _SearchScreenState extends State<SearchScreen> {
               final e2 = (d2["extract"] as String?)?.trim() ?? "";
               final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
               if (t2 != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
-                img = i2;
-                txt = e2.isNotEmpty ? e2 : null;
-                sourceLabel = "Wikipedia ($title)";
-                break;
+                // Always prefer a hit with a photo; keep a text-only hit only as fallback
+                if (i2 != null) {
+                  img = i2;
+                  txt = e2.isNotEmpty ? e2 : null;
+                  sourceLabel = "Wikipedia ($title)";
+                  break;
+                } else if (txt == null || txt.isEmpty) {
+                  txt = e2;
+                  sourceLabel = "Wikipedia ($title)";
+                }
               }
             }
           }
