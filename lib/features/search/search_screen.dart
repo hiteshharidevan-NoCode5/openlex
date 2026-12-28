@@ -1508,7 +1508,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return (overlap / maxLen) < 0.80;
   }
 
-  Future<Map<String, String?>> _fetchPhotoOrFallback(String word) async {
+  Future<Map<String, String?>> _fetchPhotoOrFallback(String word, {String hint = ''}) async {
     final encoded = Uri.encodeComponent(word.trim());
     String? img;
     String? txt;
