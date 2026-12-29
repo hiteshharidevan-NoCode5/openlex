@@ -1536,9 +1536,9 @@ class _SearchScreenState extends State<SearchScreen> {
     return score;
   }
 
-  Future<List>> _fetchPhotoCandidates(String word, {String hint = ''}) async {
+  Future<List<Map<String, String?>>> _fetchPhotoCandidates(String word, {String hint = ''}) async {
     final encoded = Uri.encodeComponent(word.trim());
-    final list = >[];
+    final list = <Map<String, dynamic>>[];
     final seen = <String>{};
     void addC(String title, String? img, String? txt, String label) {
       final k = title.trim().toLowerCase();
@@ -1593,7 +1593,7 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF121826),
         title: Text(word, style: const TextStyle(color: Colors.white)),
-        content: FutureBuilder<List>>(
+        content: FutureBuilder<List<Map<String, String?>>>(
           future: _fetchPhotoCandidates(word, hint: hint),
           builder: (c, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
