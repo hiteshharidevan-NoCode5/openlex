@@ -1565,12 +1565,16 @@ class _SearchScreenState extends State<SearchScreen> {
         for (final hit in hits) {
           final title = (hit["title"] as String?)?.trim() ?? "";
           final tLow = title.toLowerCase();
-          if (title.isEmpty || tLow.contains("disambiguation")) continue;
+          final wClean = word.trim().toLowerCase();
+          final wSing = wClean.endsWith('s') && wClean.length > 3 ? wClean.substring(0, wClean.length - 1) : wClean;
+          if (title.isEmpty || tLow.contains("disambiguation") || tLow.startsWith("killing of ") || tLow.startsWith("murder of ") || tLow.startsWith("shooting of ") || tLow.startsWith("assassination of ") || (!tLow.contains(wClean) && !tLow.contains(wSing))) continue;
           final r2 = await http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(title)}")).timeout(const Duration(seconds: 8));
           if (r2.statusCode == 200) {
             final d2 = jsonDecode(r2.body) as Map<String, dynamic>;
             final e2 = (d2["extract"] as String?)?.trim() ?? "";
             final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+            final eLow = e2.toLowerCase();
+            if (eLow.contains("fatally shot") || eLow.contains("shot and killed") || eLow.contains("was murdered")) continue;
             if ((d2["type"] as String?) != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
               addC(title, i2, e2.isNotEmpty ? e2 : null, "Wikipedia ($title)");
             }
