@@ -1524,10 +1524,10 @@ class _SearchScreenState extends State<SearchScreen> {
   int _laymanScore(String title, String extract, bool hasImg) {
     final t = '$title $extract'.toLowerCase();
     int score = hasImg ? 20 : 0;
-    for (final k in ['snake','reptile','constrictor','pythonidae','boidae','animal','mammal','bird','fish','insect','amphibian','species','genus','plant','tree','flower','fruit','shrub','herb','native to']) {
+    for (final k in ['snake','reptile','constrictor','pythonidae','boidae','animal','mammal','bird','fish','insect','amphibian','species','genus','plant','tree','flower','fruit','shrub','herb','native to','ski','skiing','alpine','sport','technique','idiom','phrase','expression','figure of speech','etymology','origin']) {
       if (t.contains(k)) score += 15;
     }
-    for (final k in ['programming language','software','computer','fashion accessory','clothing accessory','scarf','feathers','rock band','musical group','band','album','song']) {
+    for (final k in ['programming language','software','computer','fashion accessory','clothing accessory','scarf','feathers','rock band','musical group','band','album','song','studio album','girl group','is a town','municipality','district of','city in','village in']) {
       if (t.contains(k)) score -= 25;
     }
     for (final k in ['singer','songwriter','actress','actor','anthropologist','comedy troupe','politician','surname','given name','born ','was a ','was an ']) {
