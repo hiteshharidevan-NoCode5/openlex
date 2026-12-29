@@ -1521,119 +1521,70 @@ class _SearchScreenState extends State<SearchScreen> {
     return (overlap / maxLen) < 0.80;
   }
 
-  Future<Map<String, String?>> _fetchPhotoOrFallback(String word, {String hint = ''}) async {
-    final encoded = Uri.encodeComponent(word.trim());
-    String? img;
-    String? txt;
-    String? sourceLabel;
+  int _laymanScore(String title, String extract, bool hasImg) {
+    final t = '$title $extract'.toLowerCase();
+    int score = hasImg ? 20 : 0;
+    for (final k in ['snake','reptile','constrictor','pythonidae','boidae','animal','mammal','bird','fish','insect','amphibian','species','genus','plant','tree','flower','fruit','shrub','herb','native to']) {
+      if (t.contains(k)) score += 15;
+    }
+    for (final k in ['programming language','software','computer','fashion accessory','clothing accessory','scarf','feathers','rock band','musical group','band','album','song']) {
+      if (t.contains(k)) score -= 25;
+    }
+    for (final k in ['singer','songwriter','actress','actor','anthropologist','comedy troupe','politician','surname','given name','born ','was a ','was an ']) {
+      if (t.contains(k)) score -= 35;
+    }
+    return score;
+  }
 
+  Future<List>> _fetchPhotoCandidates(String word, {String hint = ''}) async {
+    final encoded = Uri.encodeComponent(word.trim());
+    final list = >[];
+    final seen = <String>{};
+    void addC(String title, String? img, String? txt, String label) {
+      final k = title.trim().toLowerCase();
+      if (k.isEmpty || seen.contains(k)) return;
+      seen.add(k);
+      list.add({'img': img, 'txt': txt, 'label': label, 'score': _laymanScore(title, txt ?? '', img != null)});
+    }
     try {
-      final wikiRes = await http
-          .get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/$encoded"))
-          .timeout(const Duration(seconds: 8));
-      if (wikiRes.statusCode == 200) {
-        final d = jsonDecode(wikiRes.body) as Map<String, dynamic>;
+      final r = await http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/$encoded")).timeout(const Duration(seconds: 8));
+      if (r.statusCode == 200) {
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
         final type = (d["type"] as String?) ?? "";
-        final extract = (d["extract"] as String?)?.trim() ?? "";
-        img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
-        final isDisambig = type == "disambiguation" || extract.toLowerCase().contains("may refer to:");
-        if (img != null || (extract.isNotEmpty && !isDisambig)) {
-          txt = isDisambig ? null : (extract.isNotEmpty ? extract : null);
-          sourceLabel = "Wikipedia";
+        final title = (d["title"] as String?)?.trim() ?? word;
+        final ext = (d["extract"] as String?)?.trim() ?? "";
+        final img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+        if (type != "disambiguation" && !ext.toLowerCase().contains("may refer to:") && (img != null || ext.isNotEmpty)) {
+          addC(title, img, ext.isNotEmpty ? ext : null, "Wikipedia ($title)");
         }
       }
-
-      // If Wikipedia returned a disambiguation page or nothing, search for the top real article
-      if (img == null && (txt == null || txt.isEmpty)) {
-        final searchRes = await http
-            .get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encodeComponent(hint.isNotEmpty ? '$word $hint' : word)}&srlimit=3&format=json"))
-            .timeout(const Duration(seconds: 8));
-        if (searchRes.statusCode == 200) {
-          final sd = jsonDecode(searchRes.body) as Map<String, dynamic>;
-          final hits = (sd["query"] as Map<String, dynamic>?)?["search"] as List<dynamic>? ?? [];
-          for (final hit in hits) {
-            final title = (hit["title"] as String?)?.trim() ?? "";
-            if (title.isEmpty || title.toLowerCase().contains("disambiguation")) continue;
-            final tEncoded = Uri.encodeComponent(title);
-            final sRes = await http
-                .get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/$tEncoded"))
-                .timeout(const Duration(seconds: 8));
-            if (sRes.statusCode == 200) {
-              final d2 = jsonDecode(sRes.body) as Map<String, dynamic>;
-              final t2 = (d2["type"] as String?) ?? "";
-              final e2 = (d2["extract"] as String?)?.trim() ?? "";
-              final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
-              final wLow = word.trim().toLowerCase();
-              final wSing = wLow.endsWith('s') && wLow.length > 3 ? wLow.substring(0, wLow.length - 1) : wLow;
-              final tLow = title.toLowerCase();
-              if (!tLow.contains(wLow) && !tLow.contains(wSing)) continue;
-              if (t2 != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
-                // Always prefer a hit with a photo; keep a text-only hit only as fallback
-                if (i2 != null) {
-                  img = i2;
-                  txt = e2.isNotEmpty ? e2 : null;
-                  sourceLabel = "Wikipedia ($title)";
-                  break;
-                } else if (txt == null || txt.isEmpty) {
-                  txt = e2;
-                  sourceLabel = "Wikipedia ($title)";
-                }
-              }
+      final q = hint.isNotEmpty ? '$word $hint' : word;
+      final sr = await http.get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encodeComponent(q)}&srlimit=6&format=json")).timeout(const Duration(seconds: 8));
+      if (sr.statusCode == 200) {
+        final hits = ((jsonDecode(sr.body) as Map<String, dynamic>)["query"] as Map<String, dynamic>?)?["search"] as List<dynamic>? ?? [];
+        final wLow = word.trim().toLowerCase();
+        final wSing = wLow.endsWith('s') && wLow.length > 3 ? wLow.substring(0, wLow.length - 1) : wLow;
+        for (final hit in hits) {
+          final title = (hit["title"] as String?)?.trim() ?? "";
+          final tLow = title.toLowerCase();
+          if (title.isEmpty || tLow.contains("disambiguation") || (!tLow.contains(wLow) && !tLow.contains(wSing))) continue;
+          final r2 = await http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(title)}")).timeout(const Duration(seconds: 8));
+          if (r2.statusCode == 200) {
+            final d2 = jsonDecode(r2.body) as Map<String, dynamic>;
+            final e2 = (d2["extract"] as String?)?.trim() ?? "";
+            final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
+            if ((d2["type"] as String?) != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
+              addC(title, i2, e2.isNotEmpty ? e2 : null, "Wikipedia ($title)");
             }
           }
         }
       }
     } catch (_) {}
-
-    if (img == null && (txt == null || txt.isEmpty)) {
-      try {
-        final wiktRes = await http
-            .get(Uri.parse("https://en.wiktionary.org/api/rest_v1/page/definition/$encoded"))
-            .timeout(const Duration(seconds: 8));
-        if (wiktRes.statusCode == 200) {
-          final d = jsonDecode(wiktRes.body) as Map<String, dynamic>;
-          final enList = (d["en"] as List<dynamic>?) ?? [];
-          String? best;
-          for (final pos in enList) {
-            final defs = (pos["definitions"] as List<dynamic>?) ?? [];
-            for (final item in defs) {
-              final raw = (item["definition"] as String?) ?? "";
-              final clean = raw.replaceAll(RegExp(r"<[^>]*>"), "").trim();
-              if (clean.isEmpty || clean.length < 12) continue;
-              final lower = clean.toLowerCase();
-              if (lower.contains("slang") ||
-                  lower.contains("vulgar") ||
-                  lower.contains("offensive") ||
-                  lower.contains("derogatory") ||
-                  lower.contains("penis") ||
-                  lower.contains("obsolete") ||
-                  lower.contains("archaic") ||
-                  lower.contains("iso 639") ||
-                  lower.contains("language code") ||
-                  lower.contains("abbreviation of") ||
-                  lower.contains("acronym of") ||
-                  lower.contains("initialism") ||
-                  lower.contains("symbol for") ||
-                  lower.contains("alternative spelling") ||
-                  lower.contains("misspelling") ||
-                  lower.contains("surname") ||
-                  lower.contains("given name")) {
-                continue;
-              }
-              best = clean;
-              break;
-            }
-            if (best != null) break;
-          }
-          if (best != null && best.isNotEmpty) {
-            txt = best;
-            sourceLabel = "Wiktionary (simple note)";
-          }
-        }
-      } catch (_) {}
+    if (list.isNotEmpty) {
+      list.sort((a, b) => (b['score'] as int).compareTo(a['score'] as int));
+      return list.map((c) => {"img": c['img'] as String?, "txt": c['txt'] as String?, "label": c['label'] as String?}).toList();
     }
-
-    return {"img": img, "txt": txt, "label": sourceLabel};
+    return [];
   }
 
   Future<void> _showPhotoPopup(String word, Color accent, {String hint = ''}) async {
@@ -1642,38 +1593,45 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF121826),
         title: Text(word, style: const TextStyle(color: Colors.white)),
-        content: FutureBuilder<Map<String, String?>>(
-          future: _fetchPhotoOrFallback(word, hint: hint),
+        content: FutureBuilder<List>>(
+          future: _fetchPhotoCandidates(word, hint: hint),
           builder: (c, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
               return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
             }
-            if (snap.hasError || !snap.hasData) {
-              return Text("No photo available for \"$word\" right now.\n\nTip: Check the synonyms, scientific names, or related terms in the entry behind this popup for quick context, or try again while online.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
+            if (snap.hasError || !snap.hasData || snap.data!.isEmpty) {
+              return Text("No photo available for \"$word\" right now.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
             }
-            final img = snap.data!["img"];
-            final txt = snap.data!["txt"];
-            final label = snap.data!["label"];
-            if (img == null && (txt == null || txt.isEmpty)) {
-              return Text("No photo available for \"$word\" right now.\n\nTip: Check the synonyms, scientific names, or related terms in the entry behind this popup for quick context, or try again while online.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
-            }
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (img != null) ...[
-                    ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)),
-                    const SizedBox(height: 8),
-                  ],
-                  if (label != null && label.isNotEmpty) ...[
-                    Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                  ],
-                  if (txt != null && txt.isNotEmpty)
-                    Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                ],
-              ),
+            final items = snap.data!;
+            int idx = 0;
+            return StatefulBuilder(
+              builder: (ctx2, setDlgState) {
+                final cur = items[idx];
+                final img = cur["img"];
+                final txt = cur["txt"];
+                final label = cur["label"];
+                return SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (img != null) ...[ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)), const SizedBox(height: 8)],
+                      if (label != null && label.isNotEmpty) ...[Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(height: 4)],
+                      if (txt != null && txt.isNotEmpty) Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                      if (items.length > 1) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text("${idx + 1} / ${items.length}", style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            TextButton.icon(onPressed: () => setDlgState(() => idx = (idx + 1) % items.length), icon: Icon(Icons.arrow_forward_rounded, size: 16, color: accent), label: Text("Next", style: TextStyle(color: accent, fontWeight: FontWeight.w600))),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             );
           },
         ),
@@ -1681,5 +1639,6 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     );
   }
+
 
 }
