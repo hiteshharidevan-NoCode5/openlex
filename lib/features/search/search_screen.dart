@@ -1562,8 +1562,6 @@ class _SearchScreenState extends State<SearchScreen> {
       final sr = await http.get(Uri.parse("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${Uri.encodeComponent(q)}&srlimit=6&format=json")).timeout(const Duration(seconds: 8));
       if (sr.statusCode == 200) {
         final hits = ((jsonDecode(sr.body) as Map<String, dynamic>)["query"] as Map<String, dynamic>?)?["search"] as List<dynamic>? ?? [];
-        final wLow = word.trim().toLowerCase();
-        final wSing = wLow.endsWith('s') && wLow.length > 3 ? wLow.substring(0, wLow.length - 1) : wLow;
         for (final hit in hits) {
           final title = (hit["title"] as String?)?.trim() ?? "";
           final tLow = title.toLowerCase();
