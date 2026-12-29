@@ -1567,7 +1567,7 @@ class _SearchScreenState extends State<SearchScreen> {
         for (final hit in hits) {
           final title = (hit["title"] as String?)?.trim() ?? "";
           final tLow = title.toLowerCase();
-          if (title.isEmpty || tLow.contains("disambiguation") || (!tLow.contains(wLow) && !tLow.contains(wSing))) continue;
+          if (title.isEmpty || tLow.contains("disambiguation")) continue;
           final r2 = await http.get(Uri.parse("https://en.wikipedia.org/api/rest_v1/page/summary/${Uri.encodeComponent(title)}")).timeout(const Duration(seconds: 8));
           if (r2.statusCode == 200) {
             final d2 = jsonDecode(r2.body) as Map<String, dynamic>;
@@ -1618,7 +1618,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       if (img != null) ...[ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(img)), const SizedBox(height: 8)],
                       if (label != null && label.isNotEmpty) ...[Text(label, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)), const SizedBox(height: 4)],
                       if (txt != null && txt.isNotEmpty) Text(txt, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                      if (items.length > 1) ...[
+                      if (items.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
