@@ -1346,33 +1346,44 @@ class _SearchScreenState extends State<SearchScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(entry.word, softWrap: true, style: TextStyle(fontSize: entry.word.split(" ").fold<int>(0,(m,w)=>w.length>m?w.length:m)>13?22.0:(entry.word.split(" ").fold<int>(0,(m,w)=>w.length>m?w.length:m)>10?25.0:28.0), fontWeight: FontWeight.bold, color: Colors.white, height: 1.2)),
-                  if (entry.ipa != null && entry.ipa!.isNotEmpty) ...[const SizedBox(height: 4), Text(entry.ipa!, style: TextStyle(fontSize: 15, color: accent, fontStyle: FontStyle.italic))],
-                  const SizedBox(height: 12),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.copy_rounded, color: accent, size: 17), label: const Text("Copy", style: TextStyle(fontSize: 13)), onPressed: () { Clipboard.setData(ClipboardData(text: _formatEntryText(entry))); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1))); }),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.share_rounded, color: accent, size: 17), label: const Text("Share", style: TextStyle(fontSize: 13)), onPressed: () => Share.share(_formatEntryText(entry))),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.volume_up_rounded, color: accent, size: 18), label: const Text("Pronounce", style: TextStyle(fontSize: 13)), onPressed: () => TtsService.instance.speak(entry.word)),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.photo_outlined, color: accent, size: 17), label: const Text("Photo", style: TextStyle(fontSize: 13)), onPressed: () {
-                      String rawDef = '';
-                      if (entry.senses.isNotEmpty) {
-                        final goodSense = entry.senses.firstWhere(
-                          (s) {
-                            final d = s.definition.toLowerCase();
-                            return !d.contains('surname') && !d.contains('given name') && !d.contains('plural of');
-                          },
-                          orElse: () => entry.senses.first,
-                        );
-                        final low = goodSense.definition.toLowerCase();
-                        if (!low.contains('surname') && !low.contains('given name') && !low.contains('plural of')) {
-                          rawDef = goodSense.definition.replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
-                        }
-                      }
-                      final hint = rawDef.split(RegExp(r'\s+')).where((w) => w.length > 3).take(3).join(' ');
-                      _showPhotoPopup(entry.word, accent, hint: hint);
-                    }),
-                    OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.4)), backgroundColor: Colors.white.withOpacity(0.05), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), icon: Icon(Icons.crop_free_rounded, color: accent, size: 17), label: const Text("Capture", style: TextStyle(fontSize: 13)), onPressed: () => _captureAndShareCard(entry.word)),
-                  ]),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _showHeadwordActionsSheet(entry, accent),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        entry.word,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: entry.word.split(" ").fold<int>(0, (m, w) => w.length > m ? w.length : m) > 13 ? 22.0 : (entry.word.split(" ").fold<int>(0, (m, w) => w.length > m ? w.length : m) > 10 ? 25.0 : 28.0),
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          height: 1.2,
+                          decoration: TextDecoration.underline,
+                          decorationStyle: TextDecorationStyle.dotted,
+                          decorationColor: accent.withOpacity(0.75),
+                          decorationThickness: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (entry.ipa != null && entry.ipa!.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(entry.ipa!, style: TextStyle(fontSize: 15, color: accent, fontStyle: FontStyle.italic)),
+                  ],
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: accent.withOpacity(0.4)),
+                      backgroundColor: Colors.white.withOpacity(0.05),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    ),
+                    icon: Icon(Icons.volume_up_rounded, color: accent, size: 18),
+                    label: const Text("Pronounce", style: TextStyle(fontSize: 13)),
+                    onPressed: () => TtsService.instance.speak(entry.word),
+                  ),
                 ],
               ),
               const Divider(color: Colors.white24, height: 24),
@@ -1538,6 +1549,85 @@ class _SearchScreenState extends State<SearchScreen> {
       if (t.contains(k)) score -= 35;
     }
     return score;
+  }
+
+  void _showHeadwordActionsSheet(WordEntry entry, Color accent) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(entry.word, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.5)), backgroundColor: Colors.white.withOpacity(0.06), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: Icon(Icons.photo_outlined, color: accent, size: 18),
+                    label: const Text("Photo"),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      String rawDef = '';
+                      if (entry.senses.isNotEmpty) {
+                        final goodSense = entry.senses.firstWhere(
+                          (s) {
+                            final d = s.definition.toLowerCase();
+                            return !d.contains('surname') && !d.contains('given name') && !d.contains('plural of');
+                          },
+                          orElse: () => entry.senses.first,
+                        );
+                        final low = goodSense.definition.toLowerCase();
+                        if (!low.contains('surname') && !low.contains('given name') && !low.contains('plural of')) {
+                          rawDef = goodSense.definition.replaceAll(RegExp(r'[^a-zA-Z0-9 ]'), ' ').trim();
+                        }
+                      }
+                      final hint = rawDef.split(RegExp(r'\s+')).where((w) => w.length > 3).take(3).join(' ');
+                      _showPhotoPopup(entry.word, accent, hint: hint);
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.5)), backgroundColor: Colors.white.withOpacity(0.06), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: Icon(Icons.copy_rounded, color: accent, size: 18),
+                    label: const Text("Copy"),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Clipboard.setData(ClipboardData(text: _formatEntryText(entry)));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Copied to clipboard"), duration: Duration(seconds: 1)));
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.5)), backgroundColor: Colors.white.withOpacity(0.06), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: Icon(Icons.share_rounded, color: accent, size: 18),
+                    label: const Text("Share"),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      Share.share(_formatEntryText(entry));
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: accent.withOpacity(0.5)), backgroundColor: Colors.white.withOpacity(0.06), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    icon: Icon(Icons.crop_free_rounded, color: accent, size: 18),
+                    label: const Text("Capture"),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _captureAndShareCard(entry.word);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<List<Map<String, String?>>> _fetchPhotoCandidates(String word, {String hint = ''}) async {
