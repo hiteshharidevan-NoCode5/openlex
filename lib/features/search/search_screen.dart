@@ -1003,6 +1003,19 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         actions: [
+          if (_selectedWord != null)
+            IconButton(
+              tooltip: "Search",
+              icon: Icon(Icons.search, color: currentAccent),
+              onPressed: () {
+                setState(() {
+                  _selectedWord = null;
+                  _wordHistory.clear();
+                  _suggestions = [];
+                  _searchController.clear();
+                });
+              },
+            ),
           if (!kIsWeb)
             IconButton(
               tooltip: "Accessibility Settings",
@@ -1018,114 +1031,142 @@ class _SearchScreenState extends State<SearchScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            children: [
-              TextField(
-                focusNode: _searchFocusNode,
-                controller: _searchController,
-                style: const TextStyle(color: Colors.white),
-                onChanged: _onSearchChanged,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (value) async {
-              final query = value.trim().toLowerCase();
-              if (query.isEmpty) {
-                FocusScope.of(context).unfocus();
-                setState(() {
-                  _selectedWord = null;
-                  _wordHistory.clear();
-                  _suggestions = [];
-                });
-                return;
-              }
-              FocusScope.of(context).unfocus();
-              List<Map<String, dynamic>> candidates = _suggestions;
-              if (candidates.isEmpty) {
-                candidates = await DatabaseHelper.instance.searchPrefix(
-                  query,
-                  
-                );
-              }
-              if (candidates.isNotEmpty) {
-                final match = candidates.firstWhere(
-                  (item) => (item['word'] as String).toLowerCase() == query,
-                  orElse: () => candidates.first,
-                );
-                _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
-              }
-            },
-                decoration: InputDecoration(
-                  hintText: "Search words, definitions...",
-                  hintStyle: const TextStyle(color: Colors.white54),
-                  prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _isListening ? Icons.mic_off : Icons.mic,
-                      color: _isListening ? Colors.redAccent : accentAmber,
+          child: _selectedWord != null
+              ? _buildWordDetailCard(_selectedWord!, accentAmber, cardBg)
+              : Column(
+                  mainAxisAlignment: _suggestions.isEmpty ? MainAxisAlignment.center : MainAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            focusNode: _searchFocusNode,
+                            controller: _searchController,
+                            style: const TextStyle(color: Colors.white),
+                            onChanged: _onSearchChanged,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (value) async {
+                              final query = value.trim().toLowerCase();
+                              if (query.isEmpty) {
+                                FocusScope.of(context).unfocus();
+                                setState(() {
+                                  _selectedWord = null;
+                                  _wordHistory.clear();
+                                  _suggestions = [];
+                                });
+                                return;
+                              }
+                              FocusScope.of(context).unfocus();
+                              List> candidates = _suggestions;
+                              if (candidates.isEmpty) {
+                                candidates = await DatabaseHelper.instance.searchPrefix(query);
+                              }
+                              if (candidates.isNotEmpty) {
+                                final match = candidates.firstWhere(
+                                  (item) => (item['word'] as String).toLowerCase() == query,
+                                  orElse: () => candidates.first,
+                                );
+                                _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              hintText: "Search words, definitions...",
+                              hintStyle: const TextStyle(color: Colors.white54),
+                              prefixIcon: const Icon(Icons.search, color: Colors.white70),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _isListening ? Icons.mic_off : Icons.mic,
+                                  color: _isListening ? Colors.redAccent : accentAmber,
+                                ),
+                                onPressed: _toggleVoiceSearch,
+                              ),
+                              filled: true,
+                              fillColor: cardBg,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
+                                  width: _isWireframe ? 1.5 : 0.0,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(
+                                  color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
+                                  width: _isWireframe ? 1.5 : 0.0,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide(color: currentAccent, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: currentAccent,
+                            foregroundColor: Colors.black,
+                            shape: const CircleBorder(),
+                            padding: const EdgeInsets.all(15),
+                            elevation: 0,
+                          ),
+                          onPressed: () async {
+                            final query = _searchController.text.trim().toLowerCase();
+                            if (query.isEmpty) return;
+                            FocusScope.of(context).unfocus();
+                            List> candidates = _suggestions;
+                            if (candidates.isEmpty) {
+                              candidates = await DatabaseHelper.instance.searchPrefix(query);
+                            }
+                            if (candidates.isNotEmpty) {
+                              final match = candidates.firstWhere(
+                                (item) => (item['word'] as String).toLowerCase() == query,
+                                orElse: () => candidates.first,
+                              );
+                              _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
+                            }
+                          },
+                          child: const Text("Go", style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
                     ),
-                    onPressed: _toggleVoiceSearch,
-                  ),
-                  filled: true,
-                  fillColor: cardBg,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
-                      width: _isWireframe ? 1.5 : 0.0,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: _isWireframe ? const Color(0xFF4B5563) : Colors.transparent,
-                      width: _isWireframe ? 1.5 : 0.0,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: currentAccent,
-                      width: 1.5,
-                    ),
-                  ),
+                    if (_suggestions.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView.builder(
+                          itemCount: _suggestions.length,
+                          itemBuilder: (context, index) {
+                            final item = _suggestions[index];
+                            final isSelected = index == _selectedIndex;
+                            return Card(
+                              color: isSelected ? const Color(0xFF334155) : cardBg,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(
+                                  color: isSelected ? accentAmber : (_isWireframe ? const Color(0xFF334155) : Colors.transparent),
+                                  width: 1.5,
+                                ),
+                              ),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              child: ListTile(
+                                title: Text(
+                                  item['word'],
+                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                ),
+                                subtitle: item['ipa'] != null
+                                    ? Text(item['ipa'], style: TextStyle(color: accentAmber))
+                                    : null,
+                                onTap: () => _selectWord(item['id']),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: _suggestions.isNotEmpty
-                    ? ListView.builder(
-                        itemCount: _suggestions.length,
-                        itemBuilder: (context, index) {
-                          final item = _suggestions[index];
-                          final isSelected = index == _selectedIndex;
-                          return Card(
-                            color: isSelected ? const Color(0xFF334155) : cardBg,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(
-                                color: isSelected ? accentAmber : (_isWireframe ? const Color(0xFF334155) : Colors.transparent),
-                                width: 1.5,
-                              ),
-                            ),
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            child: ListTile(
-                              title: Text(
-                                item['word'],
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: item['ipa'] != null
-                                  ? Text(item['ipa'], style: TextStyle(color: accentAmber))
-                                  : null,
-                              onTap: () => _selectWord(item['id']),
-                            ),
-                          );
-                        },
-                      )
-                    : _selectedWord != null
-                        ? _buildWordDetailCard(_selectedWord!, accentAmber, cardBg)
-                        : _buildIdleView(currentAccent, cardBg),
-              ),
-            ],
-          ),
         ),
       ),
       ),
