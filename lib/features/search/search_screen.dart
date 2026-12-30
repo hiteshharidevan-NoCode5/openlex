@@ -603,10 +603,10 @@ class _SearchScreenState extends State<SearchScreen> {
                         const Text("A", style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white70)),
                         Expanded(
                           child: Slider(
-                            value: scale.clamp(0.85, 1.30),
+                            value: scale.clamp(0.85, 1.45),
                             min: 0.85,
-                            max: 1.30,
-                            divisions: 3,
+                            max: 1.45,
+                            divisions: 4,
                             activeColor: accent,
                             inactiveColor: Colors.white24,
                             onChanged: (v) async {
@@ -624,10 +624,11 @@ class _SearchScreenState extends State<SearchScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text("Small", style: TextStyle(fontSize: 11, color: Colors.white54)),
-                          Text("Normal", style: TextStyle(fontSize: 11, color: Colors.white54)),
-                          Text("Large", style: TextStyle(fontSize: 11, color: Colors.white54)),
-                          Text("Extra Large", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("S", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("M", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("L", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("XL", style: TextStyle(fontSize: 11, color: Colors.white54)),
+                          Text("XXL", style: TextStyle(fontSize: 11, color: Colors.white54)),
                         ],
                       ),
                     ),
@@ -990,9 +991,16 @@ class _SearchScreenState extends State<SearchScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          "OpenLex",
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Color(0xFFC0C7D1)),
+        title: InkWell(
+          onTap: _openSettingsScreen,
+          borderRadius: BorderRadius.circular(8),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Text(
+              "OpenLex",
+              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Color(0xFFC0C7D1)),
+            ),
+          ),
         ),
         actions: [
           if (!kIsWeb)
@@ -1004,11 +1012,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 await ch.invokeMethod("openAccessibilitySettings");
               },
             ),
-          IconButton(
-            tooltip: "Settings",
-            icon: Icon(Icons.settings_outlined, color: currentAccent),
-            onPressed: _openSettingsScreen,
-          ),
+
         ],
       ),
       body: SafeArea(
