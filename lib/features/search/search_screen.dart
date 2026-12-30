@@ -1057,7 +1057,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 return;
                               }
                               FocusScope.of(context).unfocus();
-                              List> candidates = _suggestions;
+                              var candidates = _suggestions;
                               if (candidates.isEmpty) {
                                 candidates = await DatabaseHelper.instance.searchPrefix(query);
                               }
@@ -1116,7 +1116,7 @@ class _SearchScreenState extends State<SearchScreen> {
                             final query = _searchController.text.trim().toLowerCase();
                             if (query.isEmpty) return;
                             FocusScope.of(context).unfocus();
-                            List> candidates = _suggestions;
+                            var candidates = _suggestions;
                             if (candidates.isEmpty) {
                               candidates = await DatabaseHelper.instance.searchPrefix(query);
                             }
