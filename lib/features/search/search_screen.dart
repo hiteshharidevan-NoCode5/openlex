@@ -1055,9 +1055,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               customBorder: const CircleBorder(),
                               onTap: () async {
                                 final wod = await DatabaseHelper.instance.getWordOfTheDay();
-                                if (wod != null && mounted) {
+                                if (wod != null && context.mounted) {
                                   FocusScope.of(context).unfocus();
-                                  _selectWord(wod['id'], isAdvanced: false);
+                                  _selectWord(wod.id, isAdvanced: false);
                                 }
                               },
                               child: const SizedBox(
@@ -1110,7 +1110,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
                               } else {
                                 final fuzzy = await DatabaseHelper.instance.suggestSimilarWords(query);
-                                if (!mounted) return;
+                                if (!context.mounted) return;
                                 if (fuzzy.isNotEmpty) {
                                   setState(() => _suggestions = fuzzy);
                                 } else {
