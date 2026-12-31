@@ -64,6 +64,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
   final List<WordEntry> _wordHistory = [];
+  bool _allowExternalLookups = false;
 
   static const Set<String> _commonLongWords = {
     'because', 'through', 'between', 'against', 'without', 'another',
@@ -216,12 +217,156 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _loadWotd({int o = 0}) async { final e = await DatabaseHelper.instance.getWordOfTheDay(offset: o); if (mounted) setState(() { _wotdOff = o; _wotd = e; }); }
 
+  Future<void> _loadOnboardingPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool('has_seen_onboarding') ?? false;
+    final allowExt = prefs.getBool('allow_external_lookups') ?? false;
+    if (mounted) {
+      setState(() => _allowExternalLookups = allowExt);
+    }
+    if (!seen && !widget.isPeekOverlay && mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showWelcomeDialog(prefs);
+      });
+    }
+  }
+
+  Future<void> _showWelcomeDialog(SharedPreferences prefs) async {
+    bool allowExt = _allowExternalLookups;
+    final takeTour = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFF121826),
+          title: const Text(
+            'Welcome to OpenLex',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'An offline-first dictionary with fast local lookups and an optional Scholar pack.',
+                style: TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: const Color(0xFF2DD4BF),
+                title: const Text(
+                  'Allow external lookups',
+                  style: TextStyle(color: Colors.white, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Offer Wiktionary & Urban Dictionary links in your browser when a word is missing offline. External sites contain user-generated content.',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+                value: allowExt,
+                onChanged: (val) => setDialogState(() => allowExt = val),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Skip', style: TextStyle(color: Colors.white54)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Take a Tour', style: TextStyle(color: Color(0xFF2DD4BF))),
+            ),
+          ],
+        ),
+      ),
+    );
+    await prefs.setBool('has_seen_onboarding', true);
+    await prefs.setBool('allow_external_lookups', allowExt);
+    if (mounted) {
+      setState(() => _allowExternalLookups = allowExt);
+    }
+    if (takeTour == true && mounted) {
+      await _showQuickTourDialog();
+    }
+  }
+
+  Future<void> _showQuickTourDialog() async {
+    int step = 0;
+    final steps = [
+      (
+        'Instant Offline Search',
+        'Type any word for live suggestions, or press Go on your keyboard to jump straight to the entry or fuzzy matches.',
+      ),
+      (
+        'Scholar Mode',
+        'Switch to the Scholar dictionary pack for expanded definitions, historical entries, slang, and neologisms—all stored offline.',
+      ),
+      (
+        'Optional Online Fallback',
+        'If external lookups are enabled, missing words will offer one-tap links to Wiktionary or Urban Dictionary in your browser.',
+      ),
+    ];
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setTourState) {
+          final current = steps[step];
+          final isLast = step == steps.length - 1;
+          return AlertDialog(
+            backgroundColor: const Color(0xFF121826),
+            title: Text(
+              current.$1,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  current.$2,
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Step ${step + 1} of ${steps.length}',
+                  style: const TextStyle(color: Color(0xFF2DD4BF), fontSize: 12),
+                ),
+              ],
+            ),
+            actions: [
+              if (step > 0)
+                TextButton(
+                  onPressed: () => setTourState(() => step--),
+                  child: const Text('Back', style: TextStyle(color: Colors.white54)),
+                ),
+              TextButton(
+                onPressed: () {
+                  if (isLast) {
+                    Navigator.pop(ctx);
+                  } else {
+                    setTourState(() => step++);
+                  }
+                },
+                child: Text(
+                  isLast ? 'Done' : 'Next',
+                  style: const TextStyle(color: Color(0xFF2DD4BF)),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     _loadThemePref();
     _loadWotd();
     _initCrossAppLookup();
+    _loadOnboardingPrefs();
     _searchFocusNode = FocusNode(onKeyEvent: (node, event) {
       if (_suggestions.isEmpty) return KeyEventResult.ignored;
       if (event is KeyDownEvent) {
@@ -1111,7 +1256,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
                               } else {
                                 final enc = Uri.encodeComponent(value.trim());
-                                if (context.mounted) {
+                                if (context.mounted && _allowExternalLookups) {
                                   showDialog(
                                     context: context,
                                     builder: (ctx) => AlertDialog(
