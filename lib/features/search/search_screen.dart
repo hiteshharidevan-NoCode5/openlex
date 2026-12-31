@@ -1044,6 +1044,40 @@ class _SearchScreenState extends State<SearchScreen> {
                   children: [
                     Row(
                       children: [
+                        Tooltip(
+                          message: "Word of the Day",
+                          child: Material(
+                            color: const Color(0xFF1E293B),
+                            shape: const CircleBorder(
+                              side: BorderSide(color: Color(0xFF2DD4BF), width: 1.5),
+                            ),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () async {
+                                final wod = await DatabaseHelper.instance.getWordOfTheDay();
+                                if (wod != null && mounted) {
+                                  FocusScope.of(context).unfocus();
+                                  _selectWord(wod['id'], isAdvanced: false);
+                                }
+                              },
+                              child: const SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: Text(
+                                    "W",
+                                    style: TextStyle(
+                                      color: Color(0xFF2DD4BF),
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
                             autofocus: true,
@@ -1074,6 +1108,51 @@ class _SearchScreenState extends State<SearchScreen> {
                                   orElse: () => candidates.first,
                                 );
                                 _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
+                              } else {
+                                final fuzzy = await DatabaseHelper.instance.suggestSimilarWords(query);
+                                if (!mounted) return;
+                                if (fuzzy.isNotEmpty) {
+                                  setState(() => _suggestions = fuzzy);
+                                } else {
+                                  final enc = Uri.encodeComponent(value.trim());
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      backgroundColor: const Color(0xFF121826),
+                                      title: Text(value.trim(), style: const TextStyle(color: Colors.white)),
+                                      content: const Text(
+                                        "Not found in offline dictionaries. Look it up online?",
+                                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: const Text("Close", style: TextStyle(color: Colors.white54)),
+                                        ),
+                                        TextButton(
+                                          onPressed: () {
+                                            Navigator.pop(ctx);
+                                            Clipboard.setData(ClipboardData(text: "https://en.wiktionary.org/wiki/$enc"));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text("Wiktionary link copied to clipboard")),
+                                            );
+                                          },
+                                          child: const Text("Wiktionary", style: TextStyle(color: Color(0xFF2DD4BF))),
+                                        ),
+                                        TextButton(
+                                          onPressed: () {
+                                            Navigator.pop(ctx);
+                                            Clipboard.setData(ClipboardData(text: "https://www.urbandictionary.com/define.php?term=$enc"));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text("Urban Dictionary link copied to clipboard")),
+                                            );
+                                          },
+                                          child: const Text("Urban Dict", style: TextStyle(color: Color(0xFF2DD4BF))),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
                               }
                             },
                             decoration: InputDecoration(
