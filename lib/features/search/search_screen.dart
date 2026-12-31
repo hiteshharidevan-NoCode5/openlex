@@ -39,7 +39,7 @@ class _SearchScreenState extends State<SearchScreen> {
       await Future.delayed(const Duration(milliseconds: 60));
       final boundary = _cardCaptureKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Could not capture card"), duration: Duration(seconds: 1)),
           );
@@ -56,7 +56,7 @@ class _SearchScreenState extends State<SearchScreen> {
         text: "OpenLex — $word",
       );
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Capture failed: $e"), duration: const Duration(seconds: 2)),
         );
@@ -423,7 +423,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   if (ctx.mounted) {
                     if (ctx.mounted) Navigator.pop(ctx, false);
                   }
-                  if (context.mounted) {
+                  if (mounted) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
                       SnackBar(content: Text('Download failed: $err')),
                     );
