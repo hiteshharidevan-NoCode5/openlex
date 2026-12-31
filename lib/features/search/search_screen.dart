@@ -1014,6 +1014,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   _suggestions = [];
                   _searchController.clear();
                 });
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _searchFocusNode.requestFocus();
+                });
               },
             ),
           if (!kIsWeb)
@@ -1040,6 +1043,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       children: [
                         Expanded(
                           child: TextField(
+                            autofocus: true,
                             focusNode: _searchFocusNode,
                             controller: _searchController,
                             style: const TextStyle(color: Colors.white),
