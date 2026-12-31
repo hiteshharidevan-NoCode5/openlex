@@ -337,6 +337,85 @@ class DatabaseHelper {
     return results;
   }
 
+  String _phoneticKey(String s) {
+    var k = s.toLowerCase().replaceAll(RegExp(r"[^a-z]"), "");
+    k = k.replaceAll(RegExp(r"(sh|ti|ci|ch)"), "x");
+    k = k.replaceAll(RegExp(r"(ph)"), "f");
+    k = k.replaceAll(RegExp(r"(ck|c|q)"), "k");
+    k = k.replaceAll(RegExp(r"[aeiouy]+"), "a");
+    k = k.replaceAllMapped(RegExp(r"(.)\1+"), (m) => m.group(1)!);
+    return k;
+  }
+
+  int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (i) => i);
+    for (var i = 0; i < a.length; i++) {
+      final curr = List<int>.filled(b.length + 1, 0);
+      curr[0] = i + 1;
+      for (var j = 0; j < b.length; j++) {
+        final cost = a[i] == b[j] ? 0 : 1;
+        final del = prev[j + 1] + 1;
+        final ins = curr[j] + 1;
+        final sub = prev[j] + cost;
+        curr[j + 1] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      }
+      prev = curr;
+    }
+    return prev[b.length];
+  }
+
+  Future<List<Map<String, dynamic>>> suggestSimilarWords(
+    String query, {
+    int limit = 8,
+  }) async {
+    final clean = query.trim().toLowerCase();
+    if (clean.length < 3) return [];
+    final prefix = clean.substring(0, clean.length >= 4 ? 2 : 1);
+    final minLen = clean.length > 3 ? clean.length - 3 : 1;
+    final maxLen = clean.length + 4;
+    final qKey = _phoneticKey(clean);
+    final candidates = <Map<String, dynamic>>[];
+    final seen = <String>{};
+
+    Future<void> pullFrom(bool isAdv) async {
+      final db = await _getDatabase(isAdvanced: isAdv);
+      final rows = await db.rawQuery(
+        "SELECT id, word, ipa FROM words WHERE word_lower LIKE ? AND LENGTH(word_lower) BETWEEN ? AND ? LIMIT 300",
+        ["$prefix%", minLen, maxLen],
+      );
+      for (final r in rows) {
+        final w = (r["word"] as String).toLowerCase();
+        if (seen.contains(w)) continue;
+        seen.add(w);
+        final dist = _levenshtein(clean, w);
+        final pDist = _levenshtein(qKey, _phoneticKey(w));
+        final score = dist + (pDist * 0.7);
+        if (dist <= 4 || pDist <= 2) {
+          candidates.add({
+            "id": r["id"],
+            "word": r["word"],
+            "ipa": r["ipa"],
+            "isAdvanced": isAdv,
+            "_score": score,
+          });
+        }
+      }
+    }
+
+    try {
+      await pullFrom(false);
+      if (await isAdvancedDownloaded()) {
+        await pullFrom(true);
+      }
+    } catch (_) {}
+
+    candidates.sort((a, b) => (a["_score"] as double).compareTo(b["_score"] as double));
+    return candidates.take(limit).toList();
+  }
+
   Future<List<Map<String, dynamic>>> searchPrefix(
     String query, {
     int limit = 15,
