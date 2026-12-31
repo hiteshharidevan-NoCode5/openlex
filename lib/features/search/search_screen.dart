@@ -1492,7 +1492,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           padding: const EdgeInsets.only(top: 4, bottom: 4),
                           child: _buildInteractiveDefinition(sense.definition, accent),
                         ),
-                      if (sense.example != null && sense.example!.isNotEmpty) ...[
+                      if (sense.example != null && sense.example!.isNotEmpty && entry.word.toLowerCase().split(RegExp(r"\s+")).where((w) => w.length > 3).every((w) => sense.example!.toLowerCase().contains(w.substring(0, w.length > 4 ? 4 : w.length)))) ...[
                         const SizedBox(height: 6),
                         Text(
                           "“${sense.example}”",
@@ -1694,7 +1694,9 @@ class _SearchScreenState extends State<SearchScreen> {
         final title = (d["title"] as String?)?.trim() ?? word;
         final ext = (d["extract"] as String?)?.trim() ?? "";
         final img = (d["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
-        if (type != "disambiguation" && !ext.toLowerCase().contains("may refer to:") && (img != null || ext.isNotEmpty)) {
+        final eMain = ext.toLowerCase();
+        final isPopMedia = eMain.contains("is a song by") || eMain.contains("is a single by") || eMain.contains("studio album") || eMain.contains("is an album by") || eMain.contains("is a film") || eMain.contains("television series") || eMain.contains("girl group") || eMain.contains("boy band") || eMain.contains("rock band") || eMain.contains("pop band");
+        if (type != "disambiguation" && !eMain.contains("may refer to:") && !isPopMedia && (img != null || ext.isNotEmpty)) {
           addC(title, img, ext.isNotEmpty ? ext : null, "Wikipedia ($title)");
         }
       }
@@ -1714,7 +1716,7 @@ class _SearchScreenState extends State<SearchScreen> {
             final e2 = (d2["extract"] as String?)?.trim() ?? "";
             final i2 = (d2["thumbnail"] as Map<String, dynamic>?)?["source"] as String?;
             final eLow = e2.toLowerCase();
-            if (eLow.contains("fatally shot") || eLow.contains("shot and killed") || eLow.contains("was murdered")) continue;
+            if (eLow.contains("fatally shot") || eLow.contains("shot and killed") || eLow.contains("was murdered") || eLow.contains("is a song by") || eLow.contains("is a single by") || eLow.contains("studio album") || eLow.contains("is an album by") || eLow.contains("is a film") || eLow.contains("television series") || eLow.contains("girl group") || eLow.contains("boy band") || eLow.contains("rock band") || eLow.contains("pop band")) continue;
             if ((d2["type"] as String?) != "disambiguation" && (i2 != null || e2.isNotEmpty)) {
               addC(title, i2, e2.isNotEmpty ? e2 : null, "Wikipedia ($title)");
             }
@@ -1742,7 +1744,7 @@ class _SearchScreenState extends State<SearchScreen> {
               return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
             }
             if (snap.hasError || !snap.hasData || snap.data!.isEmpty) {
-              return Text("No photo available for \"$word\" right now.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
+              return Text(hint.isNotEmpty ? "Definition: $hint\n\nNo relevant photo available for \"$word\"." : "No relevant photo available for \"$word\" right now.", style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.4));
             }
             final items = snap.data!;
             int idx = 0;
