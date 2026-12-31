@@ -1544,6 +1544,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  // ignore: unused_element
   Widget _buildIdleView(Color ac, Color bg) {
     final w = _wotd;
     return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
