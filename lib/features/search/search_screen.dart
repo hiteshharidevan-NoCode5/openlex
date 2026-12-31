@@ -1102,18 +1102,19 @@ class _SearchScreenState extends State<SearchScreen> {
                               if (candidates.isEmpty) {
                                 candidates = await DatabaseHelper.instance.searchPrefix(query);
                               }
-                              if (candidates.isNotEmpty) {
-                                final match = candidates.firstWhere(
-                                  (item) => (item['word'] as String).toLowerCase() == query,
-                                  orElse: () => candidates.first,
-                                );
+                              final exact = candidates.cast>().where(
+                                (item) => (item['word'] as String).toLowerCase() == query,
+                              ).toList();
+                              if (exact.isNotEmpty) {
+                                final match = exact.first;
                                 _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
                               } else {
                                 final fuzzy = await DatabaseHelper.instance.suggestSimilarWords(query);
                                 if (!context.mounted) return;
                                 if (fuzzy.isNotEmpty) {
                                   setState(() => _suggestions = fuzzy);
-                                } else {
+                                }
+                                {
                                   final enc = Uri.encodeComponent(value.trim());
                                   showDialog(
                                     context: context,
