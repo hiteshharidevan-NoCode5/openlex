@@ -427,6 +427,7 @@ class OpenLexSelectionService : AccessibilityService() {
     }
 
     private fun showToolbarPill() {
+        return // Floating Define capsule disabled
         if (toolbarPillView != null) return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val bg = GradientDrawable().apply {
