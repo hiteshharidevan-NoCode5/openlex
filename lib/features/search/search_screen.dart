@@ -39,7 +39,7 @@ class _SearchScreenState extends State<SearchScreen> {
       await Future.delayed(const Duration(milliseconds: 60));
       final boundary = _cardCaptureKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
       if (boundary == null) {
-        if (mounted) {
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text("Could not capture card"), duration: Duration(seconds: 1)),
           );
@@ -56,7 +56,7 @@ class _SearchScreenState extends State<SearchScreen> {
         text: "OpenLex — $word",
       );
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text("Capture failed: $e"), duration: const Duration(seconds: 2)),
         );
@@ -423,7 +423,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   if (ctx.mounted) {
                     if (ctx.mounted) Navigator.pop(ctx, false);
                   }
-                  if (mounted) {
+                  if (context.mounted) {
                     ScaffoldMessenger.of(this.context).showSnackBar(
                       SnackBar(content: Text('Download failed: $err')),
                     );
@@ -1111,7 +1111,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 _selectWord(match['id'], isAdvanced: match['isAdvanced'] ?? false);
                               } else {
                                 final enc = Uri.encodeComponent(value.trim());
-                                if (mounted) {
+                                if (context.mounted) {
                                   showDialog(
                                     context: context,
                                     builder: (ctx) => AlertDialog(
@@ -1153,46 +1153,6 @@ class _SearchScreenState extends State<SearchScreen> {
                                 final fuzzy = await DatabaseHelper.instance.suggestSimilarWords(query);
                                 if (mounted && fuzzy.isNotEmpty) {
                                   setState(() => _suggestions = fuzzy);
-                                }
-                                if (false) {
-                                  final enc = Uri.encodeComponent(value.trim());
-                                  showDialog(
-                                    context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      backgroundColor: const Color(0xFF121826),
-                                      title: Text(value.trim(), style: const TextStyle(color: Colors.white)),
-                                      content: const Text(
-                                        "Not found in offline dictionaries. Look it up online?",
-                                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                                      ),
-                                      actions: [
-                                        TextButton(
-                                          onPressed: () => Navigator.pop(ctx),
-                                          child: const Text("Close", style: TextStyle(color: Colors.white54)),
-                                        ),
-                                        TextButton(
-                                          onPressed: () {
-                                            Navigator.pop(ctx);
-                                            launchUrl(
-                                              Uri.parse("https://en.wiktionary.org/wiki/$enc"),
-                                              mode: LaunchMode.externalApplication,
-                                            );
-                                          },
-                                          child: const Text("Wiktionary", style: TextStyle(color: Color(0xFF2DD4BF))),
-                                        ),
-                                        TextButton(
-                                          onPressed: () {
-                                            Navigator.pop(ctx);
-                                            launchUrl(
-                                              Uri.parse("https://www.urbandictionary.com/define.php?term=$enc"),
-                                              mode: LaunchMode.externalApplication,
-                                            );
-                                          },
-                                          child: const Text("Urban Dict", style: TextStyle(color: Color(0xFF2DD4BF))),
-                                        ),
-                                      ],
-                                    ),
-                                  );
                                 }
                               }
                             },
