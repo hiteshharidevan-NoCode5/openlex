@@ -303,7 +303,10 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     _searchDebounce = Timer(const Duration(milliseconds: 200), () async {
-      final results = await DatabaseHelper.instance.searchPrefix(trimmed);
+      var results = await DatabaseHelper.instance.searchPrefix(trimmed);
+      if (results.isEmpty && trimmed.length >= 3) {
+        results = await DatabaseHelper.instance.suggestSimilarWords(trimmed);
+      }
       if (mounted && _searchController.text.trim() == trimmed) {
         setState(() {
           _suggestions = results;
