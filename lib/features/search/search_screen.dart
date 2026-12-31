@@ -1102,7 +1102,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               if (candidates.isEmpty) {
                                 candidates = await DatabaseHelper.instance.searchPrefix(query);
                               }
-                              final exact = candidates.cast>().where(
+                              final exact = candidates.where(
                                 (item) => (item['word'] as String).toLowerCase() == query,
                               ).toList();
                               if (exact.isNotEmpty) {
