@@ -1173,9 +1173,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                         TextButton(
                                           onPressed: () {
                                             Navigator.pop(ctx);
-                                            Clipboard.setData(ClipboardData(text: "https://en.wiktionary.org/wiki/$enc"));
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              const SnackBar(content: Text("Wiktionary link copied to clipboard")),
+                                            launchUrl(
+                                              Uri.parse("https://en.wiktionary.org/wiki/$enc"),
+                                              mode: LaunchMode.externalApplication,
                                             );
                                           },
                                           child: const Text("Wiktionary", style: TextStyle(color: Color(0xFF2DD4BF))),
@@ -1183,9 +1183,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                         TextButton(
                                           onPressed: () {
                                             Navigator.pop(ctx);
-                                            Clipboard.setData(ClipboardData(text: "https://www.urbandictionary.com/define.php?term=$enc"));
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              const SnackBar(content: Text("Urban Dictionary link copied to clipboard")),
+                                            launchUrl(
+                                              Uri.parse("https://www.urbandictionary.com/define.php?term=$enc"),
+                                              mode: LaunchMode.externalApplication,
                                             );
                                           },
                                           child: const Text("Urban Dict", style: TextStyle(color: Color(0xFF2DD4BF))),
