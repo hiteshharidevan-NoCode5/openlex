@@ -1194,8 +1194,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           message: "Word of the Day",
                           child: Material(
                             color: const Color(0xFF1E293B),
-                            shape: const CircleBorder(
-                              side: BorderSide(color: Color(0xFF2DD4BF), width: 1.5),
+                            shape: CircleBorder(
+                              side: BorderSide(color: accentAmber, width: 1.5),
                             ),
                             child: InkWell(
                               customBorder: const CircleBorder(),
@@ -1206,14 +1206,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                   _selectWord(wod.id, isAdvanced: false);
                                 }
                               },
-                              child: const SizedBox(
+                              child: SizedBox(
                                 width: 44,
                                 height: 44,
                                 child: Center(
                                   child: Text(
                                     "W",
                                     style: TextStyle(
-                                      color: Color(0xFF2DD4BF),
+                                      color: accentAmber,
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
                                     ),
